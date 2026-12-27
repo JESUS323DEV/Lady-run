@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { CITY_SKY, CITY_CLOUDS, CITY_LAYER } from '../loaders/cityAssets.js'
 import { createCityVillagers } from './cityVillagers.js'
-import { AMBIENCES, DEFAULT_AMBIENCE, FADE_SECONDS } from './cityAmbiences.js'
+import { AMBIENCES, DEFAULT_AMBIENCE, FADE_SECONDS } from './ambiences.js'
 import {
   createFog,
   createDapples,

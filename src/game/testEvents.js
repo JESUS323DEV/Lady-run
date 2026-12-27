@@ -4,4 +4,5 @@ export const LADY_EVENTS = {
   PAUSE: 'lady:pause',
   SPEED: 'lady:speed',
   AMBIENCE: 'lady:ambience',
+  SCENERY: 'lady:scenery',
 }

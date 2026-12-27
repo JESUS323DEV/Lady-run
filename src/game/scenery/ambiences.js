@@ -1,8 +1,9 @@
-// Ambientes de la ciudad: cada uno indica la intensidad (0 a 1) de cada efecto y cuanto se oscurece
+// Ambientes (climas): cada uno indica la intensidad (0 a 1) de cada efecto y cuanto se oscurece
 // el cielo. Al cambiar de ambiente, la escena los lleva de uno a otro con un fundido de
 // FADE_SECONDS segundos. Un efecto que no aparece en la lista vale 0 (apagado).
 //
-// Los nombres de los efectos son los de `this.fx` en CityScenery.
+// Los nombres de los efectos son los de `fx` en climate.js (paisajes) y `this.fx` en CityScenery.
+// windowLights y smoke solo existen en la ciudad; en los demas escenarios se ignoran.
 export const FADE_SECONDS = 2.5
 export const DEFAULT_AMBIENCE = 'despejado'
 

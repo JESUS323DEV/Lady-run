@@ -1,0 +1,28 @@
+import skyUrl from '../assets/sky/cielo.png'
+import cloudsUrl from '../assets/sky/nubes.png'
+import minesDesertUrl from '../assets/mines-desert/paisaje.png'
+import minesForestUrl from '../assets/mines-forest/paisaje.png'
+import minesSnowUrl from '../assets/mines-snow/paisaje.png'
+import meadowUrl from '../assets/meadow/paisaje.png'
+
+export const SKY_TEXTURE = 'layered-sky'
+export const CLOUDS_TEXTURE = 'layered-clouds'
+
+// Paisajes parallax (1755x896, sin cielo). Se muestran a 860x440. El cielo y las nubes son
+// comunes a todos. `horizon` es la altura (y de la pantalla, de 440) de la silueta del paisaje,
+// medida como la mediana de la fila donde empieza el dibujo en cada columna; las nubes se colocan
+// justo encima.
+export const LANDSCAPES = {
+  'minas-desierto': { texture: 'landscape-mines-desert', url: minesDesertUrl, horizon: 284 },
+  'minas-bosque': { texture: 'landscape-mines-forest', url: minesForestUrl, horizon: 194 },
+  'minas-nevadas': { texture: 'landscape-mines-snow', url: minesSnowUrl, horizon: 203 },
+  pradera: { texture: 'landscape-meadow', url: meadowUrl, horizon: 284 },
+}
+
+// Carga el cielo, las nubes y el paisaje indicado. Phaser no repite una textura ya cargada.
+export function loadLayeredAssets(scene, landscape) {
+  scene.load.image(SKY_TEXTURE, skyUrl)
+  scene.load.image(CLOUDS_TEXTURE, cloudsUrl)
+  const { texture, url } = LANDSCAPES[landscape]
+  scene.load.image(texture, url)
+}

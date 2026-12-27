@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { LADY_EVENTS } from '../game/testEvents.js'
-import { AMBIENCE_NAMES, DEFAULT_AMBIENCE } from '../game/scenery/cityAmbiences.js'
+import { SCENERIES, SCENERY_NAMES, DEFAULT_SCENERY } from '../game/scenery/sceneries.js'
 
-// Controles de prueba: reproducir, pausar, cambiar la velocidad y el ambiente de la ciudad.
+// Controles de prueba: reproducir, pausar, escenario, clima y velocidad.
 export default function LadyAnimationControls({ gameRef }) {
   const [speed, setSpeed] = useState(1)
-  const [ambience, setAmbience] = useState(DEFAULT_AMBIENCE)
+  const [scenery, setScenery] = useState(DEFAULT_SCENERY)
+  const [ambience, setAmbience] = useState(SCENERIES[DEFAULT_SCENERY].defaultAmbience ?? '')
 
   const emit = (event, value) => gameRef.current?.events.emit(event, value)
 
@@ -20,14 +21,31 @@ export default function LadyAnimationControls({ gameRef }) {
     emit(LADY_EVENTS.AMBIENCE, e.target.value)
   }
 
+  // Al cambiar de escenario, el clima vuelve al de por defecto de ese escenario.
+  const handleScenery = (e) => {
+    const name = e.target.value
+    setScenery(name)
+    setAmbience(SCENERIES[name].defaultAmbience ?? '')
+    emit(LADY_EVENTS.SCENERY, name)
+  }
+
   return (
     <div className="lady-controls">
       <button type="button" onClick={() => emit(LADY_EVENTS.PLAY)}>Reproducir</button>
       <button type="button" onClick={() => emit(LADY_EVENTS.PAUSE)}>Pausar</button>
-      <label className="lady-controls-ambience">
+      <label className="lady-controls-field">
+        Escenario
+        <select value={scenery} onChange={handleScenery}>
+          {SCENERY_NAMES.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="lady-controls-field">
         Clima
-        <select value={ambience} onChange={handleAmbience}>
-          {AMBIENCE_NAMES.map((name) => (
+        <select value={ambience} onChange={handleAmbience} disabled={SCENERIES[scenery].ambiences.length === 0}>
+          {SCENERIES[scenery].ambiences.length === 0 && <option value="">sin clima</option>}
+          {SCENERIES[scenery].ambiences.map((name) => (
             <option key={name} value={name}>{name}</option>
           ))}
         </select>
