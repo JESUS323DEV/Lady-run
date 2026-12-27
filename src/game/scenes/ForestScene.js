@@ -1,9 +1,9 @@
 import Phaser from 'phaser'
 import { LADY_RUN_SHEET, loadLadyAssets } from '../loaders/ladyAssets.js'
-// Temporal: se prueba la playa con tormenta en lugar del bosque (el bosque sigue en ForestScenery).
-import { loadBeachAssets } from '../loaders/beachAssets.js'
+// Temporal: se prueba la ciudad por capas en lugar del bosque (el bosque sigue en ForestScenery).
+import { loadCityAssets } from '../loaders/cityAssets.js'
 import { LADY_RUN_ANIM, createLadyAnimations } from '../animations/ladyAnimations.js'
-import BeachScenery, { DEPTH } from '../scenery/BeachScenery.js'
+import CityScenery, { DEPTH } from '../scenery/CityScenery.js'
 import { LADY_EVENTS } from '../testEvents.js'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
@@ -18,12 +18,12 @@ export default class ForestScene extends Phaser.Scene {
   }
 
   preload() {
-    loadBeachAssets(this)
+    loadCityAssets(this)
     loadLadyAssets(this)
   }
 
   create() {
-    this.scenery = new BeachScenery(this)
+    this.scenery = new CityScenery(this)
 
     createLadyAnimations(this)
     this.add
@@ -42,10 +42,12 @@ export default class ForestScene extends Phaser.Scene {
     events.on(LADY_EVENTS.PLAY, this.handlePlay, this)
     events.on(LADY_EVENTS.PAUSE, this.handlePause, this)
     events.on(LADY_EVENTS.SPEED, this.handleSpeed, this)
+    events.on(LADY_EVENTS.AMBIENCE, this.handleAmbience, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       events.off(LADY_EVENTS.PLAY, this.handlePlay, this)
       events.off(LADY_EVENTS.PAUSE, this.handlePause, this)
       events.off(LADY_EVENTS.SPEED, this.handleSpeed, this)
+      events.off(LADY_EVENTS.AMBIENCE, this.handleAmbience, this)
     })
   }
 
@@ -61,6 +63,10 @@ export default class ForestScene extends Phaser.Scene {
   handlePause() {
     this.lady.anims.pause()
     this.scenery.setPaused(true)
+  }
+
+  handleAmbience(name) {
+    this.scenery.setAmbience?.(name)
   }
 
   handleSpeed(multiplier) {

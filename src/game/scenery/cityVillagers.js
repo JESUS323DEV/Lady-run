@@ -1,0 +1,73 @@
+import Phaser from 'phaser'
+import { VILLAGER_SHEETS } from '../loaders/cityAssets.js'
+import { mod } from '../effects/utils.js'
+
+// Pies del aldeano en la hoja (fila 511 de 724): origen vertical del sprite.
+const FEET_ORIGIN_Y = 511 / 724
+// Alto del dibujo en la hoja ~290 px; a 0.12 mide ~35 px en el juego.
+const SCALE = 0.12
+const FRAME_RATE = 7
+const WALK_FRAMES = 6
+const SCREEN_WIDTH = 860
+const MARGIN = 60
+
+// Aldeanos del fondo: caminan por el mundo y se desplazan con el. `x` es la posicion inicial en
+// pantalla, `direction` 1 mira y camina a la derecha, -1 a la izquierda, `walk` es su velocidad
+// propia en px/s y `feetY` la fila de pantalla donde apoyan los pies.
+const VILLAGERS = [
+  { sheet: VILLAGER_SHEETS.red, x: 210, direction: 1, walk: 26, feetY: 358 },
+  { sheet: VILLAGER_SHEETS.blue, x: 520, direction: -1, walk: 22, feetY: 360 },
+  { sheet: VILLAGER_SHEETS.dark, x: 760, direction: 1, walk: 32, feetY: 357 },
+]
+
+function animationKey(sheet) {
+  return `${sheet}-walk`
+}
+
+// Devuelve { update(t), setPaused, setSpeed, destroy }. `t` es el mismo tiempo del escenario y
+// `worldSpeed` la velocidad a la que se desplaza el fondo (px/s).
+export function createCityVillagers(scene, { worldSpeed, depth }) {
+  Object.values(VILLAGER_SHEETS).forEach((sheet) => {
+    scene.textures.get(sheet).setFilter(Phaser.Textures.FilterMode.LINEAR)
+    if (!scene.anims.exists(animationKey(sheet))) {
+      scene.anims.create({
+        key: animationKey(sheet),
+        frames: scene.anims.generateFrameNumbers(sheet, { start: 0, end: WALK_FRAMES - 1 }),
+        frameRate: FRAME_RATE,
+        repeat: -1,
+      })
+    }
+  })
+
+  const items = VILLAGERS.map((config, index) => {
+    const sprite = scene.add
+      .sprite(config.x, config.feetY, config.sheet)
+      .setOrigin(0.5, FEET_ORIGIN_Y)
+      .setScale(SCALE)
+      .setFlipX(config.direction < 0)
+      .setDepth(depth)
+    sprite.play({ key: animationKey(config.sheet), startFrame: index * 2 })
+    return { sprite, config }
+  })
+
+  // Velocidad en pantalla = lo que camina el aldeano menos lo que avanza el mundo. Vuelve por el
+  // otro lado al salir, con margen para que no se vea el salto.
+  const period = SCREEN_WIDTH + MARGIN * 2
+  return {
+    update(t) {
+      items.forEach(({ sprite, config }) => {
+        const speed = config.direction * config.walk - worldSpeed
+        sprite.x = mod(config.x + MARGIN + speed * t, period) - MARGIN
+      })
+    },
+    setPaused(paused) {
+      items.forEach(({ sprite }) => (paused ? sprite.anims.pause() : sprite.anims.resume()))
+    },
+    setSpeed(multiplier) {
+      items.forEach(({ sprite }) => (sprite.anims.timeScale = multiplier))
+    },
+    destroy() {
+      items.forEach(({ sprite }) => sprite.destroy())
+    },
+  }
+}
