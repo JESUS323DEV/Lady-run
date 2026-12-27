@@ -24,6 +24,7 @@ export const SCENERIES = {
     weathers: WEATHER_NAMES,
   },
   'minas-desierto': layered('minas-desierto'),
+  'minas-desierto-2': layered('minas-desierto-2'),
   'minas-bosque': layered('minas-bosque'),
   'minas-nevadas': layered('minas-nevadas'),
   pradera: layered('pradera'),
