@@ -91,6 +91,12 @@ const DAWN_GATE = {
   dawnGlow: (p) => Math.sin(Math.PI * p),
 }
 
+// Luces de la ciudad en el amanecer: encendidas durante todo el amanecer y, al terminar, se
+// apagan poco a poco (LIGHTS_OFF_SECONDS), cada ventana en su momento. Solo vale en la hora
+// del amanecer; en las demas horas no se aplica.
+const DAWN_LIGHTS = ['windowLights', 'lanterns']
+const LIGHTS_OFF_SECONDS = 8
+
 // Clima de un escenario por capas: combina una HORA (amanecer, mediodia) y un CLIMA (despejado,
 // lluvioso) definidos en ambiences.js, con un fundido entre cambios. Cada escenario solo aporta
 // lo que depende de su dibujo:
@@ -347,9 +353,12 @@ export function createClimate(
     const W = WEATHERS[weather]
     if (T.dawn && Number.isFinite(delta)) dawnTime += delta / 1000
     const dawn = clamp01(dawnTime / DAWN_SECONDS)
+    const lightsOut = T.dawn ? 1 - ramp(dawnTime - DAWN_SECONDS, 0, LIGHTS_OFF_SECONDS) : 1
     const approach = (map, name, goal) => {
-      const step = delta / 1000 / (FADE_BY_EFFECT[name] ?? FADE_SECONDS)
       const diff = goal - map[name]
+      const custom = FADE_BY_EFFECT[name]
+      const seconds = (typeof custom === 'object' ? (diff > 0 ? custom.up : custom.down) : custom) ?? FADE_SECONDS
+      const step = delta / 1000 / seconds
       map[name] += Math.abs(diff) <= step ? diff : Math.sign(diff) * step
     }
     approach(weatherLevels, 'storm', W.storm)
@@ -358,7 +367,7 @@ export function createClimate(
       // La hora pone su intensidad, atenuada por el clima; el clima pone la suya. Gana la mayor.
       approach(timeLevels, name, (T.fx[name] ?? 0) * (W.dim?.[name] ?? 1))
       approach(weatherLevels, name, W.fx[name] ?? 0)
-      const gate = DAWN_GATE[name] ? DAWN_GATE[name](dawn) : 1
+      const gate = DAWN_GATE[name] ? DAWN_GATE[name](dawn) : DAWN_LIGHTS.includes(name) ? lightsOut : 1
       const shown = Math.max(timeLevels[name] * gate, weatherLevels[name])
       levels[name] = shown
       if (applied[name] === shown) return

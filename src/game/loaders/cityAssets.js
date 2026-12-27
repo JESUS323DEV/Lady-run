@@ -2,6 +2,7 @@ import skyUrl from '../assets/city/capas/ciudad-1-cielo.png'
 import cloudsUrl from '../assets/city/capas/ciudad-2-nubes.png'
 import cityUrl from '../assets/city/capas/ciudad-3-ciudad.png'
 import lightsUrl from '../assets/city/capas/ciudad-4-luces.png'
+import lanternsUrl from '../assets/city/capas/ciudad-5-faroles.png'
 import redVillagerUrl from '../assets/city/aldeanos/aldeana-roja-caminar.png'
 import blueVillagerUrl from '../assets/city/aldeanos/aldeana-azul-caminar.png'
 import darkVillagerUrl from '../assets/city/aldeanos/aldeano-oscuro-caminar.png'
@@ -10,6 +11,7 @@ export const CITY_SKY = 'city-sky'
 export const CITY_CLOUDS = 'city-clouds'
 export const CITY_LAYER = 'city-layer'
 export const CITY_LIGHTS = 'city-lights'
+export const CITY_LANTERNS_LAYER = 'city-lanterns'
 
 // Hojas de aldeanos: 6 fotogramas en una cuadricula de 362x724 (2172x724), mirando a la derecha.
 // Los pies de todos los fotogramas estan en la fila ~511.
@@ -27,6 +29,7 @@ export function loadCityAssets(scene) {
   scene.load.image(CITY_CLOUDS, cloudsUrl)
   scene.load.image(CITY_LAYER, cityUrl)
   scene.load.image(CITY_LIGHTS, lightsUrl)
+  scene.load.image(CITY_LANTERNS_LAYER, lanternsUrl)
   scene.load.spritesheet(VILLAGER_SHEETS.red, redVillagerUrl, {
     frameWidth: VILLAGER_FRAME.width, frameHeight: VILLAGER_FRAME.height,
   })

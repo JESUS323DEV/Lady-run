@@ -6,6 +6,7 @@ import { mod } from '../effects/utils.js'
 const FEET_ORIGIN_Y = 511 / 724
 // Alto del dibujo en la hoja ~290 px; a 0.12 mide ~35 px en el juego.
 const SCALE = 0.12
+const FIGURE_HEIGHT = 290 * SCALE
 const FRAME_RATE = 7
 const WALK_FRAMES = 6
 const SCREEN_WIDTH = 860
@@ -54,6 +55,8 @@ export function createCityVillagers(scene, { worldSpeed, depth }) {
   // otro lado al salir, con margen para que no se vea el salto.
   const period = SCREEN_WIDTH + MARGIN * 2
   return {
+    // Para aclararlos de noche (createNightLift).
+    liftTargets: items.map(({ sprite }) => ({ sprite, height: FIGURE_HEIGHT })),
     update(t) {
       items.forEach(({ sprite, config }) => {
         const speed = config.direction * config.walk - worldSpeed

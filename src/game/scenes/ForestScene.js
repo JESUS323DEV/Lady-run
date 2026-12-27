@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { LADY_RUN_SHEET, loadLadyAssets } from '../loaders/ladyAssets.js'
 import { LADY_RUN_ANIM, createLadyAnimations } from '../animations/ladyAnimations.js'
+import { createNightLift } from '../effects/index.js'
 import { SCENERIES, DEFAULT_SCENERY, DEFAULT_TIME, DEFAULT_WEATHER } from '../scenery/sceneries.js'
 import { LADY_EVENTS } from '../testEvents.js'
 
@@ -46,6 +47,12 @@ export default class ForestScene extends Phaser.Scene {
       .setDepth(depth.LADY)
     this.lady.play(LADY_RUN_ANIM)
 
+    // De noche la penumbra se come a Lady y a los aldeanos: se dibuja encima una copia aclarada.
+    this.nightLift = createNightLift(this, {
+      // Lady por encima de los aldeanos, como de dia.
+      targets: [{ sprite: this.lady, height: this.lady.displayHeight, depth: 20.25 }, ...(this.scenery.liftTargets ?? [])],
+    })
+
     this.cameras.main.fadeIn(700)
 
     const events = this.game.events
@@ -74,6 +81,9 @@ export default class ForestScene extends Phaser.Scene {
 
   update(time, delta) {
     this.scenery.update(delta)
+    const night = this.scenery.climate?.fx?.nightDark?.intensity ?? 0
+    this.nightLift.setEnabled(night > 0.001)
+    this.nightLift.setIntensity(night)
   }
 
   handlePlay() {

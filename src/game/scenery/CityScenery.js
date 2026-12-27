@@ -1,9 +1,10 @@
 import Phaser from 'phaser'
-import { CITY_SKY, CITY_CLOUDS, CITY_LAYER, CITY_LIGHTS } from '../loaders/cityAssets.js'
+import { CITY_SKY, CITY_CLOUDS, CITY_LAYER, CITY_LIGHTS, CITY_LANTERNS_LAYER } from '../loaders/cityAssets.js'
 import { createCityVillagers } from './cityVillagers.js'
 import { createClimate } from './climate.js'
 import { createChimneySmoke, createLitWindows, rgb } from '../effects/index.js'
 import { CITY_WINDOWS, CITY_WINDOWS_IMAGE } from './cityWindows.js'
+import { CITY_LANTERNS } from './cityLanterns.js'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -70,6 +71,14 @@ export default class CityScenery {
         windowLights: createLitWindows(scene, {
           texture: CITY_LIGHTS, image: CITY_WINDOWS_IMAGE, windows: CITY_WINDOWS,
           seed: 4, haloScale: 4.5, haloOpacity: 0.4, stagger: 0.7, flicker: 0.08,
+          // Atardecer: el sol da por la derecha, ahi las ventanas siguen apagadas (tercio derecho).
+          sunSide: { level: () => this.climate?.fx.sunGlowDusk.intensity ?? 0, from: WIDTH / 3, to: (WIDTH * 2) / 3 },
+          height: HEIGHT, ...anchored, depth: DEPTH.WINDOW_LIGHTS,
+        }),
+        // Faroles: mismo efecto que las ventanas, sin resplandor de edificio y con charco en los de suelo.
+        lanterns: createLitWindows(scene, {
+          texture: CITY_LANTERNS_LAYER, image: CITY_WINDOWS_IMAGE, windows: CITY_LANTERNS,
+          seed: 9, haloScale: 6, haloOpacity: 0.5, glowOpacity: 0, stagger: 0.4, flicker: 0.12,
           height: HEIGHT, ...anchored, depth: DEPTH.WINDOW_LIGHTS,
         }),
         smoke: createChimneySmoke(scene, {
@@ -98,6 +107,11 @@ export default class CityScenery {
       layer(CITY_CLOUDS, DEPTH.CLOUDS, CLOUD_SPEED),
       layer(CITY_LAYER, DEPTH.BACKGROUND, BACKGROUND_SPEED),
     ]
+  }
+
+  // Personajes que el escenario aporta para aclararlos de noche.
+  get liftTargets() {
+    return this.villagers.liftTargets
   }
 
   setTime(name) {

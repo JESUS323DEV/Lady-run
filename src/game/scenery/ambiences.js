@@ -6,15 +6,16 @@
 //   max( intensidad de la hora x atenuacion del clima , intensidad que pone el clima )
 // asi un clima puede tapar el sol (atenuacion `dim`) o encender cosas por si mismo (`fx`).
 // Al cambiar de hora o de clima, los efectos se llevan de un valor a otro con un fundido de
-// FADE_SECONDS segundos. Un efecto que no aparece vale 0 (apagado).
+// FADE_SECONDS segundos.
+// En FADE_BY_EFFECT un efecto puede tener un fundido distinto al subir (up) y al bajar (down). Un efecto que no aparece vale 0 (apagado).
 //
-// Los nombres de los efectos son los de `fx` en climate.js. windowLights y smoke solo existen
+// Los nombres de los efectos son los de `fx` en climate.js. windowLights, lanterns y smoke solo existen
 // en la ciudad; en los demas escenarios se ignoran.
 export const FADE_SECONDS = 2.5
 
 // Efectos con un fundido propio (en segundos) en vez del general. Los charcos tardan en formarse
 // cuando empieza a llover y en secarse cuando para; la nieve del suelo, en acumularse y fundirse.
-export const FADE_BY_EFFECT = { puddles: 18, snowGround: 30, snowVeil: 30, windowLights: 8 }
+export const FADE_BY_EFFECT = { puddles: 18, snowGround: 30, snowVeil: 30, windowLights: { up: 4, down: 8 }, lanterns: { up: 4, down: 8 } }
 
 // Duracion del amanecer: tiempo que tarda en pasar de la penumbra a la luz del dia.
 export const DAWN_SECONDS = 10
@@ -26,11 +27,11 @@ export const TIMES = {
   // Amanecer: arranca en penumbra azulada con una franja calida en el horizonte y, durante
   // DAWN_SECONDS, se ilumina hasta quedar con los efectos del bosque (resplandor, rayos en
   // diagonal y sombras de hojas). La niebla esta al principio y se desvanece cuando salen los
-  // rayos. `dawn: true` activa esa transicion, que se repite cada vez que se elige la hora.
+  // rayos. Las luces de la ciudad estan encendidas todo el amanecer y se apagan al terminar. `dawn: true` activa esa transicion, que se repite cada vez que se elige la hora.
   amanecer: {
     dawn: true,
     fx: {
-      windowLights: 1, smoke: 1, vignette: 1,
+      windowLights: 1, lanterns: 1, smoke: 1, vignette: 1,
       sunGlow: 1, grade: 1, rays: 1, fogHigh: 1, fogLow: 1, dapples: 1,
       dawnDark: 1, dawnGlow: 1,
     },
@@ -48,16 +49,16 @@ export const TIMES = {
   // ciudad estan encendidas.
   anochecer: {
     fx: {
-      windowLights: 1, smoke: 1, vignette: 1,
+      windowLights: 1, lanterns: 1, smoke: 1, vignette: 1,
       nightDark: 1, gradeNight: 1, stars: 1, moon: 1,
     },
   },
 
   // Atardecer: sol bajo a la derecha con haces casi horizontales, cielo y nubes rojizos y grade
-  // anaranjado. Las luces de la ciudad estan encendidas.
+  // anaranjado. Las luces de la ciudad estan apagadas (se encienden al anochecer).
   atardecer: {
     fx: {
-      windowLights: 1, smoke: 1, vignette: 1,
+      smoke: 1, vignette: 1,
       sunGlowDusk: 1, raysDusk: 1, gradeDusk: 1, duskSky: 1, duskTint: 1, dapples: 0.6,
     },
   },
@@ -87,7 +88,7 @@ export const WEATHERS = {
   nevado: {
     storm: 0.4,
     fx: {
-      snowFar: 1, snowNear: 1, snowGround: 1, snowVeil: 1, darkness: 0.2, windowLights: 0.4,
+      snowFar: 1, snowNear: 1, snowGround: 1, snowVeil: 1, darkness: 0.2, windowLights: 0.4, lanterns: 0.4,
     },
     dim: {
       sunGlow: 0.1, sunGlowNoon: 0.1, rays: 0, raysNoon: 0, grade: 0.4, gradeNoon: 0.4,
@@ -113,7 +114,7 @@ export const WEATHERS = {
   lluvioso: {
     storm: 1,
     fx: {
-      darkness: 1, rainFar: 1, rainNear: 1, splashes: 1, lightning: 1, windowLights: 0.6,
+      darkness: 1, rainFar: 1, rainNear: 1, splashes: 1, lightning: 1, windowLights: 0.6, lanterns: 0.6,
       puddles: 1,
     },
     dim: {
