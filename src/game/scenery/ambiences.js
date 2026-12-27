@@ -13,8 +13,8 @@
 export const FADE_SECONDS = 2.5
 
 // Efectos con un fundido propio (en segundos) en vez del general. Los charcos tardan en formarse
-// cuando empieza a llover y en secarse cuando para.
-export const FADE_BY_EFFECT = { puddles: 18 }
+// cuando empieza a llover y en secarse cuando para; la nieve del suelo, en acumularse y fundirse.
+export const FADE_BY_EFFECT = { puddles: 18, snowGround: 30, snowVeil: 30 }
 
 // Duracion del amanecer: tiempo que tarda en pasar de la penumbra a la luz del dia.
 export const DAWN_SECONDS = 10
@@ -80,6 +80,20 @@ export const WEATHERS = {
       dapples: 0.3, dawnGlow: 0.5,
       sunGlowDusk: 0.15, raysDusk: 0.1, gradeDusk: 0.5, duskSky: 0.6, duskTint: 0.6,
       nightDark: 0.8, gradeNight: 0.8, stars: 0.15, moon: 0.35,
+    },
+  },
+  // Nevado: copos que caen en dos capas, nieve que se acumula en el suelo y un blanqueado suave
+  // del paisaje, con el cielo gris azulado y el sol tapado. Sin lluvia.
+  nevado: {
+    storm: 0.4,
+    fx: {
+      snowFar: 1, snowNear: 1, snowGround: 1, snowVeil: 1, darkness: 0.2, windowLights: 0.4,
+    },
+    dim: {
+      sunGlow: 0.1, sunGlowNoon: 0.1, rays: 0, raysNoon: 0, grade: 0.4, gradeNoon: 0.4,
+      dapples: 0.1, dawnGlow: 0.5,
+      sunGlowDusk: 0.1, raysDusk: 0, gradeDusk: 0.4, duskSky: 0.6, duskTint: 0.6,
+      nightDark: 0.8, gradeNight: 0.8, stars: 0.1, moon: 0.2,
     },
   },
   // Niebla espesa: manchas grandes y densas que cubren el cielo y la parte alta del paisaje, y

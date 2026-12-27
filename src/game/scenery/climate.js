@@ -50,6 +50,9 @@ const DEPTH = {
   DUSK_SKY: 0.3,
   NIGHT_SKY: 21,
   PUDDLES: 1.3,
+  SNOW_VEIL: 1.15,
+  SNOW_FAR: 5,
+  SNOW_NEAR: 22,
 }
 
 // Tormenta: el cielo y las nubes se oscurecen con un tinte que se multiplica con su color
@@ -202,6 +205,41 @@ export function createClimate(
         { y: 408, height: 26, count: 7, width: [70, 150], squash: 0.2 },
         { y: footY, height: 20, count: 7, width: [30, 70], squash: 0.2 },
       ],
+    }),
+    // Nieve: copos lejanos (pequeños y lentos, por detras de Lady) y cercanos (grandes y mas
+    // rapidos, por delante), con un poco de viento hacia la izquierda.
+    snowFar: createParticleField(scene, {
+      seed: 41, count: 140, lifetime: 11, area: { x: -100, y: -30, width: WIDTH + 200, height: 40 },
+      vx: [-22, -6], vy: [30, 52], sway: { amplitude: 16, frequency: 0.6 },
+      size: [1.1, 2], colors: [rgb(238, 245, 255)], shape: 'glint', flicker: 0,
+      opacity: 0.85, depth: DEPTH.SNOW_FAR,
+    }),
+    snowNear: createParticleField(scene, {
+      seed: 42, count: 45, lifetime: 5.5, area: { x: -100, y: -30, width: WIDTH + 200, height: 40 },
+      vx: [-45, -18], vy: [70, 105], sway: { amplitude: 24, frequency: 0.8 },
+      size: [2.4, 3.8], colors: [rgb(248, 251, 255)], shape: 'glint', flicker: 0,
+      opacity: 0.9, depth: DEPTH.SNOW_NEAR,
+    }),
+    // Nieve en el suelo: manchas blancas azuladas en el camino y al pie del paisaje, igual que los
+    // charcos pero sin anillos. Se van formando despacio (ver FADE_BY_EFFECT).
+    snowGround: createPuddles(scene, {
+      seed: 43, speed: backgroundSpeed, loopWidth: WIDTH, depth: DEPTH.PUDDLES,
+      color: rgb(234, 242, 255), opacity: 0.75, sheenColor: rgb(255, 255, 255), sheenOpacity: 0.3,
+      rippleOpacity: 0,
+      zones: [
+        { y: 408, height: 26, count: 10, width: [90, 200], squash: 0.22 },
+        { y: footY, height: 20, count: 10, width: [40, 90], squash: 0.22 },
+      ],
+    }),
+    // Velo de nieve: blanqueado suave sobre el paisaje (no sobre el cielo) que sube con el tiempo.
+    snowVeil: createGradientOverlay(scene, {
+      stops: [
+        { at: 0, color: [225, 236, 255], alpha: 0 },
+        { at: Math.max(0.01, h - 0.04), color: [225, 236, 255], alpha: 0 },
+        { at: Math.min(0.98, h + 0.06), color: [225, 236, 255], alpha: 0.28 },
+        { at: 1, color: [225, 236, 255], alpha: 0.28 },
+      ],
+      depth: DEPTH.SNOW_VEIL,
     }),
     // Niebla espesa: manchas grandes y densas que cubren el cielo y llegan hasta media altura, sin
     // bajar al camino. Se colocan respecto a la silueta del paisaje (`horizon`) y no a una altura

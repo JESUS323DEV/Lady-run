@@ -48,7 +48,7 @@ Todos admiten tambien `depth` (orden de dibujado) e `intensity` (valor inicial d
 | `createChimneySmoke` | Humo suave que sube desde puntos del fondo | `sources` (`x`, `y` en la imagen), `puffs`, `lifetime`, `rise`, `drift`, `wobble`, `size`, `color`, `opacity`, `speed`, `loopWidth` |
 
 Los efectos anclados (`createWindowLights`, `createChimneySmoke`) reciben coordenadas de la imagen del fondo mas su `speed` y `loopWidth`; `anchorX` las convierte a pantalla.
-| `createPuddles` | Charcos de agua ovalados con brillo y anillos de gotas, repartidos por franjas del suelo y desplazados con el fondo | `seed`, `zones` (`y`, `height`, `count`, `width`, `squash`), `color`, `opacity`, `sheenColor`, `rippleColor`, `speed`, `loopWidth` |
+| `createPuddles` | Charcos de agua ovalados (con otros colores y sin anillos sirve para manchas de nieve) con brillo y anillos de gotas, repartidos por franjas del suelo y desplazados con el fondo | `seed`, `zones` (`y`, `height`, `count`, `width`, `squash`), `color`, `opacity`, `sheenColor`, `rippleColor`, `speed`, `loopWidth` |
 | `createStars` | Estrellas fijas que titilan y derivan despacio con el cielo | `seed`, `count`, `area`, `size`, `colors`, `twinkle`, `opacity`, `speed`, `loopWidth` |
 | `createMoon` | Luna con crateres y halo frio, que deriva con el cielo | `x`, `y`, `radius`, `color`, `haloColor`, `haloScale`, `haloOpacity`, `speed`, `loopWidth` |
 | `createParticleField` | Polvo luminoso (`shape: 'glint'`), hojas (`'leaf'`) y rachas de viento o arena (`'streak'`) | `seed`, `count`, `lifetime`, `area`, `vx`, `vy`, `sway`, `size`, `colors`, `flicker`, `opacity`, `additive`, `spin` |
