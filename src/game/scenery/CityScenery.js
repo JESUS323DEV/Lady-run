@@ -1,8 +1,9 @@
 import Phaser from 'phaser'
-import { CITY_SKY, CITY_CLOUDS, CITY_LAYER } from '../loaders/cityAssets.js'
+import { CITY_SKY, CITY_CLOUDS, CITY_LAYER, CITY_LIGHTS } from '../loaders/cityAssets.js'
 import { createCityVillagers } from './cityVillagers.js'
 import { createClimate } from './climate.js'
-import { createChimneySmoke, createWindowLights, rgb } from '../effects/index.js'
+import { createChimneySmoke, createLitWindows, rgb } from '../effects/index.js'
+import { CITY_WINDOWS, CITY_WINDOWS_IMAGE } from './cityWindows.js'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -41,22 +42,6 @@ const CHIMNEYS = [
   { x: 750, y: 152 },
 ]
 
-// Luces: centro en coordenadas de la imagen. Faroles colgantes, faroles de suelo, faroles de
-// puertas y ventanas. Las ventanas son algo mas anaranjadas y mas tenues. Los faroles dejan
-// un charco de luz en la calle (pool).
-const LAMP = rgb(255, 224, 150)
-const WINDOW = rgb(255, 196, 116)
-const hanging = (x) => ({ x, y: 244, color: LAMP })
-const door = (x, strength = 0.9) => ({ x, y: 287, color: LAMP, strength })
-const groundLamp = (x) => ({ x, y: 357, width: 6, height: 9, color: LAMP })
-const windowLight = (x, y, strength) => ({ x, y, width: 9, height: 11, color: WINDOW, strength })
-const LIGHTS = [
-  hanging(172), hanging(385), hanging(472), hanging(687),
-  groundLamp(146), groundLamp(714),
-  door(54), door(170), door(280), door(327), door(575), door(767),
-  windowLight(47, 236, 0.8), windowLight(100, 236, 0.8), windowLight(135, 236, 0.75), windowLight(270, 255, 0.75),
-]
-
 // Escenario de la ciudad medieval por capas: cielo, nubes, edificios y aldeanos, con las luces
 // de ventanas y el humo de chimeneas propios de la ciudad y el clima compartido (climate.js).
 export default class CityScenery {
@@ -82,9 +67,10 @@ export default class CityScenery {
       cloudsImages: [this.layers[1].a, this.layers[1].b],
       vignette: { color: [40, 14, 18], intensity: 0.6 },
       extraFx: {
-        windowLights: createWindowLights(scene, {
-          seed: 4, points: LIGHTS, haloScale: 3.5, opacity: 0.8, haloOpacity: 0.3,
-          flicker: 0.14, variation: 0.6, ...anchored, depth: DEPTH.WINDOW_LIGHTS,
+        windowLights: createLitWindows(scene, {
+          texture: CITY_LIGHTS, image: CITY_WINDOWS_IMAGE, windows: CITY_WINDOWS,
+          seed: 4, haloScale: 4.5, haloOpacity: 0.4, stagger: 0.7, flicker: 0.08,
+          height: HEIGHT, ...anchored, depth: DEPTH.WINDOW_LIGHTS,
         }),
         smoke: createChimneySmoke(scene, {
           seed: 3, sources: CHIMNEYS, puffs: 5, lifetime: 5.5, rise: 13, drift: 7, wobble: 4,

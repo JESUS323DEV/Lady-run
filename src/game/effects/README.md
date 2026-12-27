@@ -45,6 +45,7 @@ Todos admiten tambien `depth` (orden de dibujado) e `intensity` (valor inicial d
 | `createLightning` | Relampagos con destello y rayo ramificado; expone `level` para modular otros efectos | `interval`, `firstAt`, `jitter`, `flashColor`, `flashOpacity`, `bolt`, `boltEndY` |
 | `createDustDevil` | Torbellino de polvo que cruza la escena cada cierto tiempo | `interval`, `duration`, `area`, `speed`, `height`, `baseRadius`, `topRadius`, `count`, `spin`, `size`, `color`, `opacity` |
 | `createWindowLights` | Luces calidas de ventanas y faroles, ancladas al fondo, con parpadeo y variacion lenta | `points` (`x`, `y` en la imagen), `color`, `haloScale`, `opacity`, `haloOpacity`, `poolOpacity` (y `pool` por luz: charco en el suelo), `flicker`, `variation`, `speed`, `loopWidth` |
+| `createLitWindows` | Ventanas encendidas dibujadas (recortes de una capa de luces) con halo calido; se encienden una a una al subir la intensidad | `texture`, `image`, `windows` (`x`, `y`, `w`, `h` en la capa), `haloScale`, `haloOpacity`, `stagger`, `flicker`, `speed`, `loopWidth` |
 | `createChimneySmoke` | Humo suave que sube desde puntos del fondo | `sources` (`x`, `y` en la imagen), `puffs`, `lifetime`, `rise`, `drift`, `wobble`, `size`, `color`, `opacity`, `speed`, `loopWidth` |
 
 Los efectos anclados (`createWindowLights`, `createChimneySmoke`) reciben coordenadas de la imagen del fondo mas su `speed` y `loopWidth`; `anchorX` las convierte a pantalla.

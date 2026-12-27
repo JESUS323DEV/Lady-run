@@ -14,7 +14,7 @@ export const FADE_SECONDS = 2.5
 
 // Efectos con un fundido propio (en segundos) en vez del general. Los charcos tardan en formarse
 // cuando empieza a llover y en secarse cuando para; la nieve del suelo, en acumularse y fundirse.
-export const FADE_BY_EFFECT = { puddles: 18, snowGround: 30, snowVeil: 30 }
+export const FADE_BY_EFFECT = { puddles: 18, snowGround: 30, snowVeil: 30, windowLights: 8 }
 
 // Duracion del amanecer: tiempo que tarda en pasar de la penumbra a la luz del dia.
 export const DAWN_SECONDS = 10
