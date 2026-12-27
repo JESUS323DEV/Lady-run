@@ -39,6 +39,15 @@ export const TIMES = {
       sunGlowNoon: 1, gradeNoon: 1, raysNoon: 1, dapples: 1,
     },
   },
+
+  // Atardecer: sol bajo a la derecha con haces casi horizontales, cielo y nubes rojizos y grade
+  // anaranjado. Las luces de la ciudad estan encendidas.
+  atardecer: {
+    fx: {
+      windowLights: 1, smoke: 1, vignette: 1,
+      sunGlowDusk: 1, raysDusk: 1, gradeDusk: 1, duskSky: 1, duskTint: 1, dapples: 0.6,
+    },
+  },
 }
 
 export const WEATHERS = {
@@ -56,6 +65,7 @@ export const WEATHERS = {
     dim: {
       sunGlow: 0.15, sunGlowNoon: 0.15, rays: 0.1, raysNoon: 0.1, grade: 0.5, gradeNoon: 0.5,
       dapples: 0.3, dawnGlow: 0.5,
+      sunGlowDusk: 0.15, raysDusk: 0.1, gradeDusk: 0.5, duskSky: 0.6, duskTint: 0.6,
     },
   },
   // Niebla espesa: manchas grandes y densas que cubren el cielo y la parte alta del paisaje, y
@@ -66,6 +76,7 @@ export const WEATHERS = {
     dim: {
       sunGlow: 0.1, sunGlowNoon: 0.1, rays: 0, raysNoon: 0, grade: 0.5, gradeNoon: 0.5,
       dapples: 0.2, dawnGlow: 0.6,
+      sunGlowDusk: 0.1, raysDusk: 0, gradeDusk: 0.5, duskSky: 0.6, duskTint: 0.6,
     },
   },
   // Lluvioso: cielo y nubes oscuros, oscuridad suave, lluvia, salpicaduras y relampagos. Tapa el
@@ -78,6 +89,7 @@ export const WEATHERS = {
     dim: {
       sunGlow: 0, sunGlowNoon: 0, rays: 0, raysNoon: 0, grade: 0.3, gradeNoon: 0.3,
       dapples: 0, fogHigh: 0.5, fogLow: 0.5, dawnGlow: 0.3,
+      sunGlowDusk: 0, raysDusk: 0, gradeDusk: 0.3, duskSky: 0.5, duskTint: 0.6,
     },
   },
 }

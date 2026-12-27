@@ -12,6 +12,7 @@ import {
   createLightning,
   rgb,
 } from '../effects/index.js'
+import { createEffect } from '../effects/createEffect.js'
 import { TIMES, WEATHERS, DEFAULT_TIME, DEFAULT_WEATHER, FADE_SECONDS, DAWN_SECONDS } from './ambiences.js'
 
 const WIDTH = 860
@@ -35,6 +36,7 @@ const DEPTH = {
   VIGNETTE: 30,
   DAWN_GLOW: 3,
   DAWN_DARK: 20,
+  DUSK_SKY: 0.3,
 }
 
 // Tormenta: el cielo y las nubes se oscurecen con un tinte que se multiplica con su color
@@ -42,9 +44,15 @@ const DEPTH = {
 const SKY_STORM_TINT = [92, 104, 132]
 const CLOUDS_STORM_TINT = [74, 84, 108]
 const lerp = (a, b, k) => a + (b - a) * k
-const toTint = ([r, g, b], storm, flash) => {
-  const mix = (c) => lerp(lerp(255, c, storm), 255, flash)
-  return Phaser.Display.Color.GetColor(mix(r), mix(g), mix(b))
+
+// Atardecer: tinte salmon sobre las nubes (casi blancas, lo cogen bien) y muy leve sobre el cielo.
+// Es un multiplicador por canal (255 = sin cambio).
+const DUSK_CLOUDS_TINT = [255, 168, 148]
+const DUSK_SKY_TINT = [255, 226, 214]
+const WHITE = [255, 255, 255]
+const toTint = ([r, g, b], storm, flash, warm = WHITE) => {
+  const mix = (c, i) => (lerp(lerp(255, c, storm), 255, flash) * warm[i]) / 255
+  return Phaser.Display.Color.GetColor(mix(r, 0), mix(g, 1), mix(b, 2))
 }
 
 // Amanecer: progreso p (0 a 1) y cuanto de su intensidad muestra cada efecto de la HORA en ese
@@ -123,14 +131,38 @@ export function createClimate(
       seed: 1, count: 14, y: 318, height: 70, radius: 200,
       color: rgb(225, 238, 226), opacity: 0.26, speed: -105, depth: DEPTH.FOG_NEAR,
     }),
+    // Atardecer: sol bajo a la derecha, haces de luz casi horizontales hacia la izquierda, grade
+    // anaranjado y un degradado rojizo sobre el cielo (entre el cielo y las nubes, sin tapar el
+    // paisaje). El tinte de las nubes lo aplica applyStorm con el nivel de `duskTint`.
+    sunGlowDusk: createSunGlow(scene, {
+      x: 830, y: 250, width: 700, height: 520,
+      color: rgb(255, 140, 70), opacity: 0.32, depth: DEPTH.SUN_GLOW,
+    }),
+    raysDusk: createLightRays(scene, {
+      seed: 6, count: 10, origin: { x: 1000, y: 240 }, angle: 1.3, spread: 0.9, length: 1300,
+      color: rgb(255, 170, 100), opacity: 0.1, depth: DEPTH.RAYS,
+    }),
+    gradeDusk: createColorGrade(scene, {
+      color: rgb(255, 170, 110), opacity: 0.14, depth: DEPTH.GRADE,
+    }),
+    duskSky: createGradientOverlay(scene, {
+      stops: [
+        { at: 0, color: [200, 70, 80], alpha: 0.25 },
+        { at: h, color: [255, 120, 60], alpha: 0.55 },
+        { at: 1, color: [255, 120, 60], alpha: 0.55 },
+      ],
+      depth: DEPTH.DUSK_SKY,
+    }),
+    duskTint: createEffect({ objects: [], draw() {} }),
     // Niebla espesa: manchas grandes y densas que cubren el cielo y llegan hasta media altura, sin
-    // bajar al camino (las manchas de la banda baja terminan hacia y=300).
+    // bajar al camino. Se colocan respecto a la silueta del paisaje (`horizon`) y no a una altura
+    // fija, para que sigan pegadas a las montanas sean altas o bajas (la media tiene un tope).
     fogThickSky: createFog(scene, {
-      seed: 11, count: 16, y: 110, height: 120, radius: 240,
+      seed: 11, count: 16, y: horizon - 90, height: 120, radius: 240,
       color: rgb(226, 231, 236), opacity: 0.5, speed: -40, depth: DEPTH.FOG_FAR,
     }),
     fogThickMid: createFog(scene, {
-      seed: 12, count: 12, y: 210, height: 60, radius: 210,
+      seed: 12, count: 12, y: Math.min(horizon + 10, 230), height: 60, radius: 210,
       color: rgb(222, 228, 234), opacity: 0.38, speed: -60, depth: DEPTH.FOG_FAR,
     }),
     dapples: createDapples(scene, {
@@ -253,8 +285,10 @@ export function createClimate(
   // Tinte del cielo y de las nubes y oscuridad general: el relampago los aclara un momento.
   const applyStorm = () => {
     const flash = fx.lightning.enabled ? fx.lightning.level : 0
-    const sky = toTint(SKY_STORM_TINT, levels.storm, flash * 0.6)
-    const clouds = toTint(CLOUDS_STORM_TINT, levels.storm, flash * 0.6)
+    const dusk = fx.duskTint.intensity
+    const warm = (tint) => tint.map((c) => lerp(255, c, dusk))
+    const sky = toTint(SKY_STORM_TINT, levels.storm, flash * 0.6, warm(DUSK_SKY_TINT))
+    const clouds = toTint(CLOUDS_STORM_TINT, levels.storm, flash * 0.6, warm(DUSK_CLOUDS_TINT))
     skyImages.forEach((image) => image.setTint(sky))
     cloudsImages.forEach((image) => image.setTint(clouds))
     fx.darkness.setIntensity(levels.darkness * (1 - 0.5 * flash))
