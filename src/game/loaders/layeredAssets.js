@@ -11,12 +11,13 @@ export const CLOUDS_TEXTURE = 'layered-clouds'
 // Paisajes parallax (1755x896, sin cielo). Se muestran a 860x440. El cielo y las nubes son
 // comunes a todos. `horizon` es la altura (y de la pantalla, de 440) de la silueta del paisaje,
 // medida como la mediana de la fila donde empieza el dibujo en cada columna; las nubes se colocan
-// justo encima.
+// justo encima. `footY` es la altura estimada del pie del paisaje (donde se reparten los charcos
+// lejanos); no esta medida, se ajusta a ojo.
 export const LANDSCAPES = {
-  'minas-desierto': { texture: 'landscape-mines-desert', url: minesDesertUrl, horizon: 284 },
-  'minas-bosque': { texture: 'landscape-mines-forest', url: minesForestUrl, horizon: 194 },
-  'minas-nevadas': { texture: 'landscape-mines-snow', url: minesSnowUrl, horizon: 203 },
-  pradera: { texture: 'landscape-meadow', url: meadowUrl, horizon: 284 },
+  'minas-desierto': { texture: 'landscape-mines-desert', url: minesDesertUrl, horizon: 284, footY: 345 },
+  'minas-bosque': { texture: 'landscape-mines-forest', url: minesForestUrl, horizon: 194, footY: 335 },
+  'minas-nevadas': { texture: 'landscape-mines-snow', url: minesSnowUrl, horizon: 203, footY: 335 },
+  pradera: { texture: 'landscape-meadow', url: meadowUrl, horizon: 284, footY: 345 },
 }
 
 // Carga el cielo, las nubes y el paisaje indicado. Phaser no repite una textura ya cargada.

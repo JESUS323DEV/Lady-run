@@ -55,6 +55,8 @@ export default class LayeredScenery {
 
     this.climate = createClimate(scene, {
       backgroundSpeed: LANDSCAPE_SPEED,
+      skySpeed: SKY_SPEED,
+      footY: LANDSCAPES[landscape].footY,
       horizon: LANDSCAPES[landscape].horizon,
       skyImages: [this.layers[0].a, this.layers[0].b],
       cloudsImages: [this.layers[1].a, this.layers[1].b],

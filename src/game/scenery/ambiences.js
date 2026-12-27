@@ -12,6 +12,10 @@
 // en la ciudad; en los demas escenarios se ignoran.
 export const FADE_SECONDS = 2.5
 
+// Efectos con un fundido propio (en segundos) en vez del general. Los charcos tardan en formarse
+// cuando empieza a llover y en secarse cuando para.
+export const FADE_BY_EFFECT = { puddles: 18 }
+
 // Duracion del amanecer: tiempo que tarda en pasar de la penumbra a la luz del dia.
 export const DAWN_SECONDS = 10
 
@@ -37,6 +41,15 @@ export const TIMES = {
     fx: {
       smoke: 1, vignette: 1,
       sunGlowNoon: 1, gradeNoon: 1, raysNoon: 1, dapples: 1,
+    },
+  },
+
+  // Anochecer: penumbra azul oscuro, grade frio, estrellas que titilan y luna. Las luces de la
+  // ciudad estan encendidas.
+  anochecer: {
+    fx: {
+      windowLights: 1, smoke: 1, vignette: 1,
+      nightDark: 1, gradeNight: 1, stars: 1, moon: 1,
     },
   },
 
@@ -66,6 +79,7 @@ export const WEATHERS = {
       sunGlow: 0.15, sunGlowNoon: 0.15, rays: 0.1, raysNoon: 0.1, grade: 0.5, gradeNoon: 0.5,
       dapples: 0.3, dawnGlow: 0.5,
       sunGlowDusk: 0.15, raysDusk: 0.1, gradeDusk: 0.5, duskSky: 0.6, duskTint: 0.6,
+      nightDark: 0.8, gradeNight: 0.8, stars: 0.15, moon: 0.35,
     },
   },
   // Niebla espesa: manchas grandes y densas que cubren el cielo y la parte alta del paisaje, y
@@ -77,6 +91,7 @@ export const WEATHERS = {
       sunGlow: 0.1, sunGlowNoon: 0.1, rays: 0, raysNoon: 0, grade: 0.5, gradeNoon: 0.5,
       dapples: 0.2, dawnGlow: 0.6,
       sunGlowDusk: 0.1, raysDusk: 0, gradeDusk: 0.5, duskSky: 0.6, duskTint: 0.6,
+      nightDark: 0.8, gradeNight: 0.8, stars: 0.1, moon: 0.25,
     },
   },
   // Lluvioso: cielo y nubes oscuros, oscuridad suave, lluvia, salpicaduras y relampagos. Tapa el
@@ -85,11 +100,13 @@ export const WEATHERS = {
     storm: 1,
     fx: {
       darkness: 1, rainFar: 1, rainNear: 1, splashes: 1, lightning: 1, windowLights: 0.6,
+      puddles: 1,
     },
     dim: {
       sunGlow: 0, sunGlowNoon: 0, rays: 0, raysNoon: 0, grade: 0.3, gradeNoon: 0.3,
       dapples: 0, fogHigh: 0.5, fogLow: 0.5, dawnGlow: 0.3,
       sunGlowDusk: 0, raysDusk: 0, gradeDusk: 0.3, duskSky: 0.5, duskTint: 0.6,
+      nightDark: 0.6, gradeNight: 0.5, stars: 0.1, moon: 0.1,
     },
   },
 }

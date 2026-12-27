@@ -10,10 +10,21 @@ import {
   createGradientOverlay,
   createRipples,
   createLightning,
+  createStars,
+  createMoon,
+  createPuddles,
   rgb,
 } from '../effects/index.js'
 import { createEffect } from '../effects/createEffect.js'
-import { TIMES, WEATHERS, DEFAULT_TIME, DEFAULT_WEATHER, FADE_SECONDS, DAWN_SECONDS } from './ambiences.js'
+import {
+  TIMES,
+  WEATHERS,
+  DEFAULT_TIME,
+  DEFAULT_WEATHER,
+  FADE_SECONDS,
+  FADE_BY_EFFECT,
+  DAWN_SECONDS,
+} from './ambiences.js'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -37,6 +48,8 @@ const DEPTH = {
   DAWN_GLOW: 3,
   DAWN_DARK: 20,
   DUSK_SKY: 0.3,
+  NIGHT_SKY: 21,
+  PUDDLES: 1.3,
 }
 
 // Tormenta: el cielo y las nubes se oscurecen con un tinte que se multiplica con su color
@@ -81,6 +94,9 @@ const DAWN_GATE = {
 //   backgroundSpeed  velocidad del suelo (px/s), para las sombras de hojas
 //   horizon          altura de la silueta del paisaje: alli se centra la franja calida del amanecer
 //   boltEndY         donde termina el rayo (por defecto, horizon)
+//   footY            altura (y) del pie del paisaje, donde se reparten los charcos lejanos; los del
+//                    camino de Lady van fijos hacia y=408
+//   skySpeed         px/s a los que se desplaza el cielo: las estrellas y la luna van con el
 //   skyImages, cloudsImages  imagenes del cielo y de las nubes (se tintan en la tormenta)
 //   extraFx          efectos propios del escenario (se suman a los del clima y siguen sus ambientes)
 //   vignette         { color, intensity } de la vineta
@@ -91,6 +107,8 @@ export function createClimate(
     backgroundSpeed,
     horizon,
     boltEndY = horizon,
+    skySpeed = 12,
+    footY = 360,
     skyImages,
     cloudsImages,
     extraFx = {},
@@ -154,6 +172,37 @@ export function createClimate(
       depth: DEPTH.DUSK_SKY,
     }),
     duskTint: createEffect({ objects: [], draw() {} }),
+    // Anochecer: penumbra azul oscuro sobre la escena, grade frio, estrellas que titilan y luna.
+    // Las estrellas y la luna van por encima de la penumbra para no apagarse, y solo ocupan la
+    // parte del cielo que queda por encima de la silueta del paisaje (asi no hay que taparlas).
+    nightDark: createGradientOverlay(scene, {
+      blend: 'multiply',
+      stops: [
+        { at: 0, color: [62, 78, 138], alpha: 1 },
+        { at: 1, color: [88, 100, 148], alpha: 1 },
+      ],
+      depth: DEPTH.DAWN_DARK,
+    }),
+    gradeNight: createColorGrade(scene, {
+      color: rgb(80, 110, 200), opacity: 0.1, depth: DEPTH.GRADE,
+    }),
+    stars: createStars(scene, {
+      seed: 21, count: 80, area: { x: 0, y: 6, width: WIDTH, height: Math.max(60, horizon - 70) },
+      size: [0.6, 1.5], twinkle: 0.7, opacity: 0.95, speed: skySpeed, loopWidth: WIDTH,
+      depth: DEPTH.NIGHT_SKY,
+    }),
+    moon: createMoon(scene, {
+      x: 620, y: 70, radius: 20, speed: skySpeed, loopWidth: WIDTH, depth: DEPTH.NIGHT_SKY,
+    }),
+    // Charcos de lluvia: unos grandes en el camino por donde corre Lady y otros mas pequeños al pie
+    // de los edificios o montañas. Van por encima del paisaje y por debajo de Lady.
+    puddles: createPuddles(scene, {
+      seed: 31, speed: backgroundSpeed, loopWidth: WIDTH, depth: DEPTH.PUDDLES,
+      zones: [
+        { y: 408, height: 26, count: 7, width: [70, 150], squash: 0.2 },
+        { y: footY, height: 20, count: 7, width: [30, 70], squash: 0.2 },
+      ],
+    }),
     // Niebla espesa: manchas grandes y densas que cubren el cielo y llegan hasta media altura, sin
     // bajar al camino. Se colocan respecto a la silueta del paisaje (`horizon`) y no a una altura
     // fija, para que sigan pegadas a las montanas sean altas o bajas (la media tiene un tope).
@@ -260,8 +309,8 @@ export function createClimate(
     const W = WEATHERS[weather]
     if (T.dawn && Number.isFinite(delta)) dawnTime += delta / 1000
     const dawn = clamp01(dawnTime / DAWN_SECONDS)
-    const step = delta / 1000 / FADE_SECONDS
     const approach = (map, name, goal) => {
+      const step = delta / 1000 / (FADE_BY_EFFECT[name] ?? FADE_SECONDS)
       const diff = goal - map[name]
       map[name] += Math.abs(diff) <= step ? diff : Math.sign(diff) * step
     }

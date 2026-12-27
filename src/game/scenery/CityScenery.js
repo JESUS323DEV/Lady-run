@@ -25,7 +25,8 @@ export const DEPTH = {
   CLOUDS: 0.5,
   BACKGROUND: 1,
   VILLAGERS: 1.2,
-  WINDOW_LIGHTS: 2,
+  // Las luces van por encima de la penumbra del amanecer y del anochecer (20) para no apagarse.
+  WINDOW_LIGHTS: 20.5,
   SMOKE: 4,
   SHADOW: 9,
   LADY: 10,
@@ -75,6 +76,8 @@ export default class CityScenery {
       backgroundSpeed: BACKGROUND_SPEED,
       horizon: HORIZON,
       boltEndY: BOLT_END_Y,
+      skySpeed: SKY_SPEED,
+      footY: 362,
       skyImages: [this.layers[0].a, this.layers[0].b],
       cloudsImages: [this.layers[1].a, this.layers[1].b],
       vignette: { color: [40, 14, 18], intensity: 0.6 },
