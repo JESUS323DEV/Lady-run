@@ -58,6 +58,16 @@ export const WEATHERS = {
       dapples: 0.3, dawnGlow: 0.5,
     },
   },
+  // Niebla espesa: manchas grandes y densas que cubren el cielo y la parte alta del paisaje, y
+  // no bajan al camino. Cielo grisaceo, oscuridad leve y sol casi tapado. Sin lluvia ni hojas.
+  'niebla espesa': {
+    storm: 0.5,
+    fx: { fogThickSky: 1, fogThickMid: 1, darkness: 0.25 },
+    dim: {
+      sunGlow: 0.1, sunGlowNoon: 0.1, rays: 0, raysNoon: 0, grade: 0.5, gradeNoon: 0.5,
+      dapples: 0.2, dawnGlow: 0.6,
+    },
+  },
   // Lluvioso: cielo y nubes oscuros, oscuridad suave, lluvia, salpicaduras y relampagos. Tapa el
   // sol (atenua su resplandor y sus rayos) y enciende las luces de la ciudad.
   lluvioso: {

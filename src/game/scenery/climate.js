@@ -123,6 +123,16 @@ export function createClimate(
       seed: 1, count: 14, y: 318, height: 70, radius: 200,
       color: rgb(225, 238, 226), opacity: 0.26, speed: -105, depth: DEPTH.FOG_NEAR,
     }),
+    // Niebla espesa: manchas grandes y densas que cubren el cielo y llegan hasta media altura, sin
+    // bajar al camino (las manchas de la banda baja terminan hacia y=300).
+    fogThickSky: createFog(scene, {
+      seed: 11, count: 16, y: 110, height: 120, radius: 240,
+      color: rgb(226, 231, 236), opacity: 0.5, speed: -40, depth: DEPTH.FOG_FAR,
+    }),
+    fogThickMid: createFog(scene, {
+      seed: 12, count: 12, y: 210, height: 60, radius: 210,
+      color: rgb(222, 228, 234), opacity: 0.38, speed: -60, depth: DEPTH.FOG_FAR,
+    }),
     dapples: createDapples(scene, {
       seed: 3, count: 12, y: 305, height: 100, radius: 90,
       color: rgb(6, 24, 10), opacity: 0.2, speed: backgroundSpeed, depth: DEPTH.DAPPLES,
