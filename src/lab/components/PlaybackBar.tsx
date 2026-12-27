@@ -1,5 +1,6 @@
 // Reproduccion: reproducir, pausar y velocidad. Siempre visible, fuera de las pestañas.
 import type { Lab } from '../useLab'
+import RangeField from './RangeField'
 
 interface PlaybackBarProps {
   lab: Lab
@@ -26,19 +27,7 @@ export default function PlaybackBar({ lab }: PlaybackBarProps) {
           Pausar
         </button>
       </div>
-      <label className="lab-speed">
-        <span className="lab-field-label">Velocidad</span>
-        <input
-          className="lab-speed-range"
-          type="range"
-          min="0.25"
-          max="3"
-          step="0.25"
-          value={lab.speed}
-          onChange={(e) => lab.changeSpeed(Number(e.target.value))}
-        />
-        <output className="lab-speed-value">x{lab.speed}</output>
-      </label>
+      <RangeField label="Velocidad" min={0.25} max={3} step={0.25} value={lab.speed} format={(v) => `x${v}`} onChange={lab.changeSpeed} />
     </section>
   )
 }

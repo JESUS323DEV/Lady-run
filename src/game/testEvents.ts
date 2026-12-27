@@ -1,6 +1,8 @@
 import type Phaser from 'phaser'
 import type { SceneryName } from './scenery/sceneries'
 import type { TimeName, WeatherName } from './scenery/ambiences'
+import type { ObstacleId } from './obstacles/registry'
+import type { ObstacleSettings } from './obstacles/types'
 
 // Eventos que usan los controles de prueba (React) para hablar con la escena (Phaser).
 export interface LadyEventNames {
@@ -10,6 +12,8 @@ export interface LadyEventNames {
   readonly TIME: 'lady:time'
   readonly WEATHER: 'lady:weather'
   readonly SCENERY: 'lady:scenery'
+  readonly OBSTACLE: 'lady:obstacle'
+  readonly OBSTACLE_SETTINGS: 'lady:obstacle-settings'
 }
 
 export const LADY_EVENTS: LadyEventNames = {
@@ -19,6 +23,8 @@ export const LADY_EVENTS: LadyEventNames = {
   TIME: 'lady:time',
   WEATHER: 'lady:weather',
   SCENERY: 'lady:scenery',
+  OBSTACLE: 'lady:obstacle',
+  OBSTACLE_SETTINGS: 'lady:obstacle-settings',
 }
 
 // Argumentos que lleva cada evento. Phaser tipa los suyos como any; estas funciones fijan los
@@ -30,6 +36,8 @@ export interface LadyEventArgs {
   'lady:time': [time: TimeName]
   'lady:weather': [weather: WeatherName]
   'lady:scenery': [scenery: SceneryName]
+  'lady:obstacle': [obstacle: ObstacleId]
+  'lady:obstacle-settings': [settings: ObstacleSettings]
 }
 
 export type LadyEventName = keyof LadyEventArgs

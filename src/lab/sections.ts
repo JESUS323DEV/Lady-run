@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { Lab } from './useLab'
 import SceneryPanel from './panels/SceneryPanel'
 import AmbiencePanel from './panels/AmbiencePanel'
+import ObstaclePanel from './panels/ObstaclePanel'
 
 // Secciones del laboratorio, en el orden de las pestañas. Cada una es {id, title, Panel}, y el
 // panel recibe el objeto `lab` de useLab. Para añadir una categoria nueva basta con crear su
@@ -19,4 +20,5 @@ export interface Section {
 export const SECTIONS: Section[] = [
   { id: 'escenarios', title: 'Escenarios', Panel: SceneryPanel },
   { id: 'ambientacion', title: 'Ambientación', Panel: AmbiencePanel },
+  { id: 'obstaculos', title: 'Obstáculos', Panel: ObstaclePanel },
 ]

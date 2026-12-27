@@ -27,6 +27,8 @@ export type SceneryCategory = 'ciudad' | 'minas' | 'pradera'
 // Ficha de un escenario registrado en sceneries.ts.
 export interface SceneryDef {
   category: SceneryCategory,
+  // Altura (y de pantalla) del camino: alli apoyan los pies de Lady y la base de los obstaculos.
+  groundY: number
   load(scene: Phaser.Scene): void
   create(scene: Phaser.Scene): Scenery
   depth: SceneryDepth

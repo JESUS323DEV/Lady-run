@@ -12,9 +12,21 @@ import {
 } from '../game/scenery/sceneries'
 import type { TimeName, WeatherName } from '../game/scenery/ambiences'
 import type { SceneryCategory } from '../game/scenery/types'
+import {
+  OBSTACLE_CATEGORIES,
+  obstaclesOf,
+  getObstacle,
+  type ObstacleDef,
+  type ObstacleId,
+} from '../game/obstacles/registry'
+import type { ObstacleCategory, ObstacleSettings } from '../game/obstacles/types'
 
 // Los nombres de la biblioteca que usa la interfaz: el resto de archivos de lab/ los toman de aqui.
 export type { SceneryName, SceneryCategory, TimeName, WeatherName }
+export type { ObstacleCategory, ObstacleDef, ObstacleId, ObstacleSettings }
+
+// Valores de los ajustes mientras no hay ningun obstaculo elegido (no se muestran).
+const NO_OBSTACLE_SETTINGS: ObstacleSettings = { scale: 1, height: 0, travelSpeed: 0, animationSpeed: 1 }
 
 // Lo que los paneles reciben: estado actual, lo que admite el escenario elegido y las acciones.
 export interface Lab {
@@ -29,6 +41,13 @@ export interface Lab {
   variantsOf(category: SceneryCategory): SceneryName[]
   times: TimeName[]
   weathers: WeatherName[]
+  obstacleCategories: ObstacleCategory[]
+  obstaclesOf(category: ObstacleCategory): ObstacleDef[]
+  // Obstaculo mostrado en la previsualizacion (null: ninguno) y sus ajustes.
+  obstacle: ObstacleId | null
+  obstacleSettings: ObstacleSettings
+  selectObstacle(id: ObstacleId): void
+  changeObstacleSetting(key: keyof ObstacleSettings, value: number): void
   play(): void
   pause(): void
   changeSpeed(value: number): void
@@ -46,6 +65,8 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   const [scenery, setScenery] = useState(DEFAULT_SCENERY)
   const [time, setTime] = useState(DEFAULT_TIME)
   const [weather, setWeather] = useState(DEFAULT_WEATHER)
+  const [obstacle, setObstacle] = useState<ObstacleId | null>(null)
+  const [obstacleSettings, setObstacleSettings] = useState<ObstacleSettings>(NO_OBSTACLE_SETTINGS)
 
   const emit = useCallback(
     <E extends LadyEventName>(event: E, ...args: LadyEventArgs[E]) => {
@@ -85,6 +106,21 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     emit(LADY_EVENTS.WEATHER, value)
   }, [emit])
 
+  // Elegir un obstaculo parte de sus valores por defecto.
+  const selectObstacle = useCallback((id: ObstacleId) => {
+    const { defaults } = getObstacle(id)
+    setObstacle(id)
+    setObstacleSettings(defaults)
+    emit(LADY_EVENTS.OBSTACLE, id)
+    emit(LADY_EVENTS.OBSTACLE_SETTINGS, defaults)
+  }, [emit])
+
+  const changeObstacleSetting = useCallback((key: keyof ObstacleSettings, value: number) => {
+    const next = { ...obstacleSettings, [key]: value }
+    setObstacleSettings(next)
+    emit(LADY_EVENTS.OBSTACLE_SETTINGS, next)
+  }, [emit, obstacleSettings])
+
   return {
     playing,
     speed,
@@ -97,6 +133,12 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     variantsOf: sceneriesOf,
     times: SCENERIES[scenery].times,
     weathers: SCENERIES[scenery].weathers,
+    obstacleCategories: OBSTACLE_CATEGORIES,
+    obstaclesOf,
+    obstacle,
+    obstacleSettings,
+    selectObstacle,
+    changeObstacleSetting,
     play,
     pause,
     changeSpeed,

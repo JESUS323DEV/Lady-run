@@ -6,16 +6,25 @@ import { SCENERIES, DEFAULT_SCENERY, DEFAULT_TIME, DEFAULT_WEATHER, isSceneryNam
 import { isTimeName, isWeatherName, type TimeName, type WeatherName } from '../scenery/ambiences'
 import type { Scenery, SceneryDef } from '../scenery/types'
 import { LADY_EVENTS, onLadyEvent, offLadyEvent } from '../testEvents'
+import { loadObstacleAssets, createObstacleAnimations } from '../obstacles/loader'
+import { createObstacleRunner, type ObstacleRunner } from '../obstacles/ObstacleRunner'
+import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
+import type { ObstacleSettings } from '../obstacles/types'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
 const LADY_SCALE = 0.5
 const LADY_X = 190
-// Los pies de Lady apoyan en el camino (naranja, y 396-422 del fondo).
-const LADY_FEET_Y = 414
 
 // Estado de los controles de prueba que debe sobrevivir al cambio de escenario (el selector
 // reinicia la escena): se guarda en el registro del juego.
-const STATE = { SPEED: 'lady:speed', PAUSED: 'lady:paused', TIME: 'lady:time', WEATHER: 'lady:weather' }
+const STATE = {
+  SPEED: 'lady:speed',
+  PAUSED: 'lady:paused',
+  TIME: 'lady:time',
+  WEATHER: 'lady:weather',
+  OBSTACLE: 'lady:obstacle',
+  OBSTACLE_SETTINGS: 'lady:obstacle-settings',
+}
 
 // Datos con los que se reinicia la escena al cambiar de escenario.
 interface ForestSceneData {
@@ -27,6 +36,7 @@ interface Stage {
   scenery: Scenery
   lady: Phaser.GameObjects.Sprite
   nightLift: Effect
+  obstacles: ObstacleRunner
 }
 
 // El registro de Phaser devuelve any: cada lectura se valida antes de usarla.
@@ -64,18 +74,22 @@ export default class ForestScene extends Phaser.Scene {
   preload() {
     this.sceneryDef.load(this)
     loadLadyAssets(this)
+    loadObstacleAssets(this)
   }
 
   create() {
-    const { depth } = this.sceneryDef
+    const { depth, groundY } = this.sceneryDef
     const scenery = this.sceneryDef.create(this)
 
     createLadyAnimations(this)
+    createObstacleAnimations(this)
+    // Los obstaculos pasan por detras de Lady, por encima de su sombra.
+    const obstacles = createObstacleRunner(this, { groundY, depth: depth.LADY - 0.1 })
     this.add
-      .ellipse(LADY_X, LADY_FEET_Y + 1, 96, 10, 0x000000, 0.25)
+      .ellipse(LADY_X, groundY + 1, 96, 10, 0x000000, 0.25)
       .setDepth(depth.SHADOW)
     const lady = this.add
-      .sprite(LADY_X, LADY_FEET_Y, LADY_RUN_SHEET)
+      .sprite(LADY_X, groundY, LADY_RUN_SHEET)
       .setOrigin(0.5, 1)
       .setScale(LADY_SCALE)
       .setDepth(depth.LADY)
@@ -86,7 +100,7 @@ export default class ForestScene extends Phaser.Scene {
       // Lady por encima de los aldeanos, como de dia.
       targets: [{ sprite: lady, height: lady.displayHeight, depth: 20.25 }, ...scenery.liftTargets],
     })
-    this.stage = { scenery, lady, nightLift }
+    this.stage = { scenery, lady, nightLift, obstacles }
 
     this.cameras.main.fadeIn(700)
 
@@ -97,6 +111,8 @@ export default class ForestScene extends Phaser.Scene {
     onLadyEvent(events, LADY_EVENTS.TIME, this.handleTime, this)
     onLadyEvent(events, LADY_EVENTS.WEATHER, this.handleWeather, this)
     onLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
+    onLadyEvent(events, LADY_EVENTS.OBSTACLE, this.handleObstacle, this)
+    onLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
       offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
@@ -104,6 +120,8 @@ export default class ForestScene extends Phaser.Scene {
       offLadyEvent(events, LADY_EVENTS.TIME, this.handleTime, this)
       offLadyEvent(events, LADY_EVENTS.WEATHER, this.handleWeather, this)
       offLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
+      offLadyEvent(events, LADY_EVENTS.OBSTACLE, this.handleObstacle, this)
+      offLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
     })
 
     // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
@@ -112,12 +130,18 @@ export default class ForestScene extends Phaser.Scene {
     if (registry.get(STATE.PAUSED)) this.handlePause()
     this.handleTime(readTime(registry))
     this.handleWeather(readWeather(registry))
+    // El obstaculo elegido tambien sobrevive al cambio de escenario.
+    const obstacle: unknown = registry.get(STATE.OBSTACLE)
+    if (isObstacleId(obstacle)) this.handleObstacle(obstacle)
+    const obstacleSettings: unknown = registry.get(STATE.OBSTACLE_SETTINGS)
+    if (isObstacleSettings(obstacleSettings)) this.handleObstacleSettings(obstacleSettings)
   }
 
   update(_time: number, delta: number) {
     const stage = this.stage
     if (!stage) return
     stage.scenery.update(delta)
+    stage.obstacles.update(delta)
     const night = stage.scenery.climate.fx.nightDark.intensity
     stage.nightLift.setEnabled(night > 0.001)
     stage.nightLift.setIntensity(night)
@@ -128,12 +152,14 @@ export default class ForestScene extends Phaser.Scene {
     this.game.registry.set(STATE.PAUSED, false)
     this.stage?.lady.anims.resume()
     this.stage?.scenery.setPaused(false)
+    this.stage?.obstacles.setPaused(false)
   }
 
   private readonly handlePause = () => {
     this.game.registry.set(STATE.PAUSED, true)
     this.stage?.lady.anims.pause()
     this.stage?.scenery.setPaused(true)
+    this.stage?.obstacles.setPaused(true)
   }
 
   private readonly handleSpeed = (multiplier: number) => {
@@ -152,6 +178,16 @@ export default class ForestScene extends Phaser.Scene {
   private readonly handleWeather = (name: WeatherName) => {
     this.game.registry.set(STATE.WEATHER, name)
     this.stage?.scenery.setWeather(name)
+  }
+
+  private readonly handleObstacle = (id: ObstacleId) => {
+    this.game.registry.set(STATE.OBSTACLE, id)
+    this.stage?.obstacles.show(id)
+  }
+
+  private readonly handleObstacleSettings = (settings: ObstacleSettings) => {
+    this.game.registry.set(STATE.OBSTACLE_SETTINGS, settings)
+    this.stage?.obstacles.setSettings(settings)
   }
 
   // Cambia de escenario reiniciando la escena. La hora y el clima elegidos se mantienen.

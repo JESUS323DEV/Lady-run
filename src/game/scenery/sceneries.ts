@@ -6,6 +6,9 @@ import { TIME_NAMES, WEATHER_NAMES, DEFAULT_TIME, DEFAULT_WEATHER } from './ambi
 import { typedKeys } from '../effects/utils'
 import type { SceneryCategory, SceneryDef } from './types'
 
+// Los pies de Lady apoyan en el camino (naranja, y 396-422 del fondo). Todos los escenarios lo comparten.
+const GROUND_Y = 414
+
 export type SceneryName = 'ciudad' | LandscapeName
 
 // Escenarios parallax disponibles en el selector de pruebas. Cada uno indica como cargar sus
@@ -13,6 +16,7 @@ export type SceneryName = 'ciudad' | LandscapeName
 // climas que admite. Para añadir uno nuevo basta con registrarlo aqui.
 const layered = (landscape: LandscapeName, category: SceneryCategory): SceneryDef => ({
   category,
+  groundY: GROUND_Y,
   load: (scene) => loadLayeredAssets(scene, landscape),
   create: (scene) => new LayeredScenery(scene, landscape),
   depth: LAYERED_DEPTH,
@@ -23,6 +27,7 @@ const layered = (landscape: LandscapeName, category: SceneryCategory): SceneryDe
 export const SCENERIES: Record<SceneryName, SceneryDef> = {
   ciudad: {
     category: 'ciudad',
+    groundY: GROUND_Y,
     load: loadCityAssets,
     create: (scene) => new CityScenery(scene),
     depth: CITY_DEPTH,

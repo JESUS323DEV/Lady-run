@@ -77,7 +77,7 @@
 
 .lab-speed {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 2.75rem;
+  grid-template-columns: auto minmax(0, 1fr) minmax(2.75rem, auto);
   align-items: center;
   gap: 0.75rem;
 }
@@ -213,7 +213,46 @@
   padding-left: 0.75rem;
 }
 
+/* Catalogo de obstaculos: tarjetas con miniatura y nombre. */
+.lab-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.lab-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.4rem;
+  border: 1px solid var(--lab-border);
+  border-radius: 0.6rem;
+  background: var(--lab-surface);
+  color: var(--lab-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lab-card-active {
+  border-color: var(--lab-accent);
+  background: var(--lab-accent-soft);
+  font-weight: 700;
+}
+
+.lab-card-thumb {
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lab-card-name {
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .lab-accordion-header:focus-visible,
+.lab-card:focus-visible,
 .lab-button:focus-visible,
 .lab-tab:focus-visible,
 .lab-choice:focus-visible,

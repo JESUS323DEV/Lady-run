@@ -1,6 +1,6 @@
 // Nombres amigables de la interfaz. Las claves son las de la biblioteca (sceneries.js,
 // ambiences.js); si una clave nueva no esta aqui, se muestra su nombre tecnico con formato.
-import type { SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
+import type { ObstacleCategory, SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
 
 type Labels<N extends string> = Partial<Record<N, string>>
 
@@ -13,6 +13,11 @@ export const CATEGORY_LABELS: Labels<SceneryCategory> = {
   ciudad: 'Ciudad',
   minas: 'Minas',
   pradera: 'Pradera',
+}
+
+export const OBSTACLE_CATEGORY_LABELS: Labels<ObstacleCategory> = {
+  terrestre: 'Terrestres',
+  aereo: 'Aéreos',
 }
 
 export const SCENERY_LABELS: Labels<SceneryName> = {
