@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { LADY_RUN_SHEET, loadLadyAssets } from '../loaders/ladyAssets.js'
 import { LADY_RUN_ANIM, createLadyAnimations } from '../animations/ladyAnimations.js'
-import { SCENERIES, DEFAULT_SCENERY } from '../scenery/sceneries.js'
+import { SCENERIES, DEFAULT_SCENERY, DEFAULT_TIME, DEFAULT_WEATHER } from '../scenery/sceneries.js'
 import { LADY_EVENTS } from '../testEvents.js'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
@@ -12,7 +12,7 @@ const LADY_FEET_Y = 414
 
 // Estado de los controles de prueba que debe sobrevivir al cambio de escenario (el selector
 // reinicia la escena): se guarda en el registro del juego.
-const STATE = { SPEED: 'lady:speed', PAUSED: 'lady:paused', AMBIENCE: 'lady:ambience' }
+const STATE = { SPEED: 'lady:speed', PAUSED: 'lady:paused', TIME: 'lady:time', WEATHER: 'lady:weather' }
 
 // Escena de pruebas (el nombre es historico, empezo con el bosque). El escenario que muestra se
 // elige en el selector de la interfaz y se define en scenery/sceneries.js.
@@ -52,13 +52,15 @@ export default class ForestScene extends Phaser.Scene {
     events.on(LADY_EVENTS.PLAY, this.handlePlay, this)
     events.on(LADY_EVENTS.PAUSE, this.handlePause, this)
     events.on(LADY_EVENTS.SPEED, this.handleSpeed, this)
-    events.on(LADY_EVENTS.AMBIENCE, this.handleAmbience, this)
+    events.on(LADY_EVENTS.TIME, this.handleTime, this)
+    events.on(LADY_EVENTS.WEATHER, this.handleWeather, this)
     events.on(LADY_EVENTS.SCENERY, this.handleScenery, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       events.off(LADY_EVENTS.PLAY, this.handlePlay, this)
       events.off(LADY_EVENTS.PAUSE, this.handlePause, this)
       events.off(LADY_EVENTS.SPEED, this.handleSpeed, this)
-      events.off(LADY_EVENTS.AMBIENCE, this.handleAmbience, this)
+      events.off(LADY_EVENTS.TIME, this.handleTime, this)
+      events.off(LADY_EVENTS.WEATHER, this.handleWeather, this)
       events.off(LADY_EVENTS.SCENERY, this.handleScenery, this)
     })
 
@@ -66,7 +68,8 @@ export default class ForestScene extends Phaser.Scene {
     const registry = this.game.registry
     this.handleSpeed(registry.get(STATE.SPEED) ?? 1)
     if (registry.get(STATE.PAUSED)) this.handlePause()
-    this.handleAmbience(registry.get(STATE.AMBIENCE) ?? this.sceneryDef.defaultAmbience)
+    this.handleTime(registry.get(STATE.TIME) ?? DEFAULT_TIME)
+    this.handleWeather(registry.get(STATE.WEATHER) ?? DEFAULT_WEATHER)
   }
 
   update(time, delta) {
@@ -91,15 +94,19 @@ export default class ForestScene extends Phaser.Scene {
     this.scenery.setSpeed(multiplier)
   }
 
-  handleAmbience(name) {
-    this.game.registry.set(STATE.AMBIENCE, name)
-    if (name) this.scenery.setAmbience?.(name)
+  handleTime(name) {
+    this.game.registry.set(STATE.TIME, name)
+    this.scenery.setTime?.(name)
   }
 
-  // Cambia de escenario reiniciando la escena. El ambiente vuelve al de por defecto del nuevo.
+  handleWeather(name) {
+    this.game.registry.set(STATE.WEATHER, name)
+    this.scenery.setWeather?.(name)
+  }
+
+  // Cambia de escenario reiniciando la escena. La hora y el clima elegidos se mantienen.
   handleScenery(name) {
     if (!SCENERIES[name] || name === this.sceneryName) return
-    this.game.registry.set(STATE.AMBIENCE, SCENERIES[name].defaultAmbience)
     this.scene.restart({ scenery: name })
   }
 }

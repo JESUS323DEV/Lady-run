@@ -6,7 +6,7 @@ const WIDTH = 860
 const HEIGHT = 440
 
 // Parallax por capas, igual que en la ciudad: el paisaje (capa cercana) va a la velocidad del
-// suelo y las nubes y el cielo, mas lejanos, mas despacio. El clima (despejado o lluvioso) viene
+// suelo y las nubes y el cielo, mas lejanos, mas despacio. El clima (amanecer o lluvioso) viene
 // de climate.js.
 const LANDSCAPE_SPEED = 120
 const CLOUD_SPEED = 40
@@ -63,8 +63,12 @@ export default class LayeredScenery {
     this.applyTime()
   }
 
-  setAmbience(name) {
-    this.climate.setAmbience(name)
+  setTime(name) {
+    this.climate.setTime(name)
+  }
+
+  setWeather(name) {
+    this.climate.setWeather(name)
   }
 
   setSpeed(multiplier) {

@@ -1,12 +1,19 @@
 import { useState } from 'react'
 import { LADY_EVENTS } from '../game/testEvents.js'
-import { SCENERIES, SCENERY_NAMES, DEFAULT_SCENERY } from '../game/scenery/sceneries.js'
+import {
+  SCENERIES,
+  SCENERY_NAMES,
+  DEFAULT_SCENERY,
+  DEFAULT_TIME,
+  DEFAULT_WEATHER,
+} from '../game/scenery/sceneries.js'
 
-// Controles de prueba: reproducir, pausar, escenario, clima y velocidad.
+// Controles de prueba: reproducir, pausar, escenario, hora, clima y velocidad.
 export default function LadyAnimationControls({ gameRef }) {
   const [speed, setSpeed] = useState(1)
   const [scenery, setScenery] = useState(DEFAULT_SCENERY)
-  const [ambience, setAmbience] = useState(SCENERIES[DEFAULT_SCENERY].defaultAmbience ?? '')
+  const [time, setTime] = useState(DEFAULT_TIME)
+  const [weather, setWeather] = useState(DEFAULT_WEATHER)
 
   const emit = (event, value) => gameRef.current?.events.emit(event, value)
 
@@ -16,17 +23,19 @@ export default function LadyAnimationControls({ gameRef }) {
     emit(LADY_EVENTS.SPEED, value)
   }
 
-  const handleAmbience = (e) => {
-    setAmbience(e.target.value)
-    emit(LADY_EVENTS.AMBIENCE, e.target.value)
+  const handleTime = (e) => {
+    setTime(e.target.value)
+    emit(LADY_EVENTS.TIME, e.target.value)
   }
 
-  // Al cambiar de escenario, el clima vuelve al de por defecto de ese escenario.
+  const handleWeather = (e) => {
+    setWeather(e.target.value)
+    emit(LADY_EVENTS.WEATHER, e.target.value)
+  }
+
   const handleScenery = (e) => {
-    const name = e.target.value
-    setScenery(name)
-    setAmbience(SCENERIES[name].defaultAmbience ?? '')
-    emit(LADY_EVENTS.SCENERY, name)
+    setScenery(e.target.value)
+    emit(LADY_EVENTS.SCENERY, e.target.value)
   }
 
   return (
@@ -42,10 +51,17 @@ export default function LadyAnimationControls({ gameRef }) {
         </select>
       </label>
       <label className="lady-controls-field">
+        Hora
+        <select value={time} onChange={handleTime}>
+          {SCENERIES[scenery].times.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="lady-controls-field">
         Clima
-        <select value={ambience} onChange={handleAmbience} disabled={SCENERIES[scenery].ambiences.length === 0}>
-          {SCENERIES[scenery].ambiences.length === 0 && <option value="">sin clima</option>}
-          {SCENERIES[scenery].ambiences.map((name) => (
+        <select value={weather} onChange={handleWeather}>
+          {SCENERIES[scenery].weathers.map((name) => (
             <option key={name} value={name}>{name}</option>
           ))}
         </select>

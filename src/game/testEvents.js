@@ -3,6 +3,7 @@ export const LADY_EVENTS = {
   PLAY: 'lady:play',
   PAUSE: 'lady:pause',
   SPEED: 'lady:speed',
-  AMBIENCE: 'lady:ambience',
+  TIME: 'lady:time',
+  WEATHER: 'lady:weather',
   SCENERY: 'lady:scenery',
 }

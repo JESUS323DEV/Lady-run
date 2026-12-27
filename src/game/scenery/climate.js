@@ -12,9 +12,10 @@ import {
   createLightning,
   rgb,
 } from '../effects/index.js'
-import { AMBIENCES, DEFAULT_AMBIENCE, FADE_SECONDS } from './ambiences.js'
+import { TIMES, WEATHERS, DEFAULT_TIME, DEFAULT_WEATHER, FADE_SECONDS, DAWN_SECONDS } from './ambiences.js'
 
 const WIDTH = 860
+const HEIGHT = 440
 
 // Orden de dibujado de los efectos de clima. Lady va en 10.
 const DEPTH = {
@@ -32,6 +33,8 @@ const DEPTH = {
   FLASH: 24,
   GRADE: 25,
   VIGNETTE: 30,
+  DAWN_GLOW: 3,
+  DAWN_DARK: 20,
 }
 
 // Tormenta: el cielo y las nubes se oscurecen con un tinte que se multiplica con su color
@@ -44,15 +47,51 @@ const toTint = ([r, g, b], storm, flash) => {
   return Phaser.Display.Color.GetColor(mix(r), mix(g), mix(b))
 }
 
-// Clima de un escenario por capas: los efectos del bosque para el ambiente despejado y los de
-// tormenta para el lluvioso (los mismos que la ciudad), con el fundido entre ambientes de
-// ambiences.js. Cada escenario solo aporta lo que depende de su dibujo:
+// Amanecer: progreso p (0 a 1) y cuanto de su intensidad muestra cada efecto de la HORA en ese
+// momento (el clima no se ve afectado). Primero se levanta la penumbra, despues entra el
+// resplandor y el grade y al final los rayos; la niebla se desvanece cuando salen los rayos. La
+// franja calida del horizonte sube y baja a mitad del amanecer.
+const clamp01 = (n) => Math.min(1, Math.max(0, n))
+const ramp = (p, from, to) => {
+  const k = clamp01((p - from) / (to - from))
+  return k * k * (3 - 2 * k)
+}
+const DAWN_GATE = {
+  sunGlow: (p) => ramp(p, 0.35, 0.9),
+  grade: (p) => ramp(p, 0.3, 0.9),
+  rays: (p) => ramp(p, 0.5, 1),
+  dapples: (p) => ramp(p, 0.5, 1),
+  fogHigh: (p) => 1 - ramp(p, 0.5, 0.95),
+  fogLow: (p) => 1 - ramp(p, 0.55, 1),
+  dawnDark: (p) => 1 - ramp(p, 0, 0.8),
+  dawnGlow: (p) => Math.sin(Math.PI * p),
+}
+
+// Clima de un escenario por capas: combina una HORA (amanecer, mediodia) y un CLIMA (despejado,
+// lluvioso) definidos en ambiences.js, con un fundido entre cambios. Cada escenario solo aporta
+// lo que depende de su dibujo:
 //   backgroundSpeed  velocidad del suelo (px/s), para las sombras de hojas
-//   horizon          altura de la silueta del paisaje: donde termina el rayo
+//   horizon          altura de la silueta del paisaje: alli se centra la franja calida del amanecer
+//   boltEndY         donde termina el rayo (por defecto, horizon)
 //   skyImages, cloudsImages  imagenes del cielo y de las nubes (se tintan en la tormenta)
+//   extraFx          efectos propios del escenario (se suman a los del clima y siguen sus ambientes)
+//   vignette         { color, intensity } de la vineta
 // Devuelve { fx, update(t), fade(delta), setAmbience(name), destroy() }.
-export function createClimate(scene, { backgroundSpeed, horizon, skyImages, cloudsImages }) {
+export function createClimate(
+  scene,
+  {
+    backgroundSpeed,
+    horizon,
+    boltEndY = horizon,
+    skyImages,
+    cloudsImages,
+    extraFx = {},
+    vignette = { color: [10, 12, 20], intensity: 0.6 },
+  },
+) {
+  const h = horizon / HEIGHT
   const fx = {
+    ...extraFx,
     sunGlow: createSunGlow(scene, {
       x: 50, y: 20, width: 900, height: 700,
       color: rgb(255, 232, 170), opacity: 0.3, depth: DEPTH.SUN_GLOW,
@@ -63,6 +102,18 @@ export function createClimate(scene, { backgroundSpeed, horizon, skyImages, clou
     rays: createLightRays(scene, {
       seed: 5, count: 12, origin: { x: -160, y: -140 }, angle: -0.95, spread: 0.8, length: 1300,
       color: rgb(255, 236, 180), opacity: 0.1, depth: DEPTH.RAYS,
+    }),
+    // Mediodia: sol alto y centrado, luz blanca y haces casi verticales.
+    sunGlowNoon: createSunGlow(scene, {
+      x: 430, y: -10, width: 1000, height: 560,
+      color: rgb(255, 250, 230), opacity: 0.26, depth: DEPTH.SUN_GLOW,
+    }),
+    gradeNoon: createColorGrade(scene, {
+      color: rgb(255, 248, 230), opacity: 0.05, depth: DEPTH.GRADE,
+    }),
+    raysNoon: createLightRays(scene, {
+      seed: 8, count: 9, origin: { x: 430, y: -200 }, angle: 0, spread: 0.9, length: 800,
+      color: rgb(255, 250, 228), opacity: 0.09, depth: DEPTH.RAYS,
     }),
     fogHigh: createFog(scene, {
       seed: 2, count: 9, y: 235, height: 80, radius: 170,
@@ -94,7 +145,26 @@ export function createClimate(scene, { backgroundSpeed, horizon, skyImages, clou
       size: [5, 7.5], colors: [rgb(217, 169, 60), rgb(155, 184, 58), rgb(201, 122, 44)],
       shape: 'leaf', spin: 3, opacity: 0.95, depth: DEPTH.LEAVES_NEAR,
     }),
-    vignette: createVignette(scene, { color: [10, 12, 20], intensity: 0.6, depth: DEPTH.VIGNETTE }),
+    vignette: createVignette(scene, { color: vignette.color, intensity: vignette.intensity, depth: DEPTH.VIGNETTE }),
+    // Amanecer: penumbra azulada que cubre la escena y franja calida en el horizonte.
+    dawnDark: createGradientOverlay(scene, {
+      blend: 'multiply',
+      stops: [
+        { at: 0, color: [88, 98, 148], alpha: 1 },
+        { at: 1, color: [125, 132, 170], alpha: 1 },
+      ],
+      depth: DEPTH.DAWN_DARK,
+    }),
+    dawnGlow: createGradientOverlay(scene, {
+      stops: [
+        { at: 0, color: [255, 150, 90], alpha: 0 },
+        { at: Math.max(0.01, h - 0.3), color: [255, 150, 90], alpha: 0 },
+        { at: h, color: [255, 160, 90], alpha: 0.45 },
+        { at: Math.min(0.99, h + 0.1), color: [255, 130, 70], alpha: 0.12 },
+        { at: 1, color: [255, 130, 70], alpha: 0 },
+      ],
+      depth: DEPTH.DAWN_GLOW,
+    }),
     splashes: createRipples(scene, {
       seed: 3, count: 30, area: { x: 0, y: 360, width: WIDTH, height: 56 },
       lifetime: 0.8, maxRadius: 18, color: rgb(207, 224, 255), opacity: 0.4, depth: DEPTH.SPLASHES,
@@ -109,7 +179,7 @@ export function createClimate(scene, { backgroundSpeed, horizon, skyImages, clou
     }),
     lightning: createLightning(scene, {
       seed: 9, interval: 9, firstAt: 2.2, jitter: 3, flashOpacity: 0.28,
-      boltEndY: horizon, depth: DEPTH.FLASH,
+      boltEndY, depth: DEPTH.FLASH,
     }),
     rainFar: createParticleField(scene, {
       seed: 1, count: 120, lifetime: 0.65, area: { x: -150, y: -90, width: WIDTH + 300, height: 120 },
@@ -125,25 +195,47 @@ export function createClimate(scene, { backgroundSpeed, horizon, skyImages, clou
 
   // `levels` guarda la intensidad actual de cada efecto y `storm` cuanto se oscurece el cielo;
   // setAmbience cambia el objetivo y fade() los acerca poco a poco.
-  let ambience = DEFAULT_AMBIENCE
+  let time = DEFAULT_TIME
+  let weather = DEFAULT_WEATHER
+  // Tiempo de amanecer transcurrido. Solo avanza mientras la hora es el amanecer; al salir queda
+  // congelado, para que lo que el amanecer estaba mostrando (por ejemplo, la penumbra ya
+  // levantada) no reaparezca de golpe al cambiar de hora. Empieza completo (amanecer ya hecho).
+  let dawnTime = DAWN_SECONDS
+  // `timeLevels` y `weatherLevels` son lo que pide cada eje (con fundido); `levels` es lo que se
+  // muestra: lo de la hora, con el amanecer aplicado, o lo del clima, el que sea mayor.
   const levels = { storm: 0 }
+  const timeLevels = {}
+  const weatherLevels = { storm: 0 }
   const applied = {}
-  Object.keys(fx).forEach((name) => (levels[name] = 0))
+  Object.keys(fx).forEach((name) => {
+    levels[name] = 0
+    timeLevels[name] = 0
+    weatherLevels[name] = 0
+  })
 
   const fade = (delta) => {
-    const target = AMBIENCES[ambience]
+    const T = TIMES[time]
+    const W = WEATHERS[weather]
+    if (T.dawn && Number.isFinite(delta)) dawnTime += delta / 1000
+    const dawn = clamp01(dawnTime / DAWN_SECONDS)
     const step = delta / 1000 / FADE_SECONDS
-    const approach = (name, goal) => {
-      const diff = goal - levels[name]
-      levels[name] += Math.abs(diff) <= step ? diff : Math.sign(diff) * step
+    const approach = (map, name, goal) => {
+      const diff = goal - map[name]
+      map[name] += Math.abs(diff) <= step ? diff : Math.sign(diff) * step
     }
-    approach('storm', target.storm)
+    approach(weatherLevels, 'storm', W.storm)
+    levels.storm = weatherLevels.storm
     Object.keys(fx).forEach((name) => {
-      approach(name, target.fx[name] ?? 0)
-      if (applied[name] === levels[name]) return
-      applied[name] = levels[name]
-      fx[name].setIntensity(levels[name])
-      fx[name].setEnabled(levels[name] > 0.001)
+      // La hora pone su intensidad, atenuada por el clima; el clima pone la suya. Gana la mayor.
+      approach(timeLevels, name, (T.fx[name] ?? 0) * (W.dim?.[name] ?? 1))
+      approach(weatherLevels, name, W.fx[name] ?? 0)
+      const gate = DAWN_GATE[name] ? DAWN_GATE[name](dawn) : 1
+      const shown = Math.max(timeLevels[name] * gate, weatherLevels[name])
+      levels[name] = shown
+      if (applied[name] === shown) return
+      applied[name] = shown
+      fx[name].setIntensity(shown)
+      fx[name].setEnabled(shown > 0.001)
     })
   }
   fade(Infinity)
@@ -165,8 +257,13 @@ export function createClimate(scene, { backgroundSpeed, horizon, skyImages, clou
       applyStorm()
       Object.values(fx).forEach((effect) => effect.update(t))
     },
-    setAmbience(name) {
-      if (AMBIENCES[name]) ambience = name
+    setTime(name) {
+      if (!TIMES[name]) return
+      if (TIMES[name].dawn) dawnTime = 0
+      time = name
+    },
+    setWeather(name) {
+      if (WEATHERS[name]) weather = name
     },
     destroy() {
       Object.values(fx).forEach((effect) => effect.destroy())
