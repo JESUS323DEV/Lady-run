@@ -1,0 +1,35 @@
+import type Phaser from 'phaser'
+import type { NightLiftTarget } from '../effects/index'
+import type { Climate } from './climate'
+import type { TimeName, WeatherName } from './ambiences'
+
+// Lo que la escena necesita de cualquier escenario parallax.
+export interface Scenery {
+  readonly climate: Climate
+  // Personajes que el escenario aporta para aclararlos de noche.
+  readonly liftTargets: readonly NightLiftTarget[]
+  setTime(name: TimeName): void
+  setWeather(name: WeatherName): void
+  setSpeed(multiplier: number): void
+  setPaused(paused: boolean): void
+  update(delta: number): void
+}
+
+// Orden de dibujado que el escenario reserva para la sombra y para Lady.
+export interface SceneryDepth {
+  SHADOW: number
+  LADY: number
+}
+
+// Categorias en las que se agrupan los escenarios en la interfaz.
+export type SceneryCategory = 'ciudad' | 'minas' | 'pradera'
+
+// Ficha de un escenario registrado en sceneries.ts.
+export interface SceneryDef {
+  category: SceneryCategory,
+  load(scene: Phaser.Scene): void
+  create(scene: Phaser.Scene): Scenery
+  depth: SceneryDepth
+  times: TimeName[]
+  weathers: WeatherName[]
+}

@@ -1,0 +1,163 @@
+import Phaser from 'phaser'
+import { LADY_RUN_SHEET, loadLadyAssets } from '../loaders/ladyAssets'
+import { LADY_RUN_ANIM, createLadyAnimations } from '../animations/ladyAnimations'
+import { createNightLift, type Effect } from '../effects/index'
+import { SCENERIES, DEFAULT_SCENERY, DEFAULT_TIME, DEFAULT_WEATHER, isSceneryName, type SceneryName } from '../scenery/sceneries'
+import { isTimeName, isWeatherName, type TimeName, type WeatherName } from '../scenery/ambiences'
+import type { Scenery, SceneryDef } from '../scenery/types'
+import { LADY_EVENTS, onLadyEvent, offLadyEvent } from '../testEvents'
+
+// Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
+const LADY_SCALE = 0.5
+const LADY_X = 190
+// Los pies de Lady apoyan en el camino (naranja, y 396-422 del fondo).
+const LADY_FEET_Y = 414
+
+// Estado de los controles de prueba que debe sobrevivir al cambio de escenario (el selector
+// reinicia la escena): se guarda en el registro del juego.
+const STATE = { SPEED: 'lady:speed', PAUSED: 'lady:paused', TIME: 'lady:time', WEATHER: 'lady:weather' }
+
+// Datos con los que se reinicia la escena al cambiar de escenario.
+interface ForestSceneData {
+  scenery?: SceneryName
+}
+
+// Lo que existe una vez creada la escena.
+interface Stage {
+  scenery: Scenery
+  lady: Phaser.GameObjects.Sprite
+  nightLift: Effect
+}
+
+// El registro de Phaser devuelve any: cada lectura se valida antes de usarla.
+function readNumber(registry: Phaser.Data.DataManager, key: string, fallback: number): number {
+  const value: unknown = registry.get(key)
+  return typeof value === 'number' ? value : fallback
+}
+
+function readTime(registry: Phaser.Data.DataManager): TimeName {
+  const value: unknown = registry.get(STATE.TIME)
+  return isTimeName(value) ? value : DEFAULT_TIME
+}
+
+function readWeather(registry: Phaser.Data.DataManager): WeatherName {
+  const value: unknown = registry.get(STATE.WEATHER)
+  return isWeatherName(value) ? value : DEFAULT_WEATHER
+}
+
+// Escena de pruebas (el nombre es historico, empezo con el bosque). El escenario que muestra se
+// elige en el selector de la interfaz y se define en scenery/sceneries.js.
+export default class ForestScene extends Phaser.Scene {
+  private sceneryName: SceneryName = DEFAULT_SCENERY
+  private sceneryDef: SceneryDef = SCENERIES[DEFAULT_SCENERY]
+  private stage: Stage | null = null
+
+  constructor() {
+    super('ForestScene')
+  }
+
+  init(data?: ForestSceneData) {
+    this.sceneryName = isSceneryName(data?.scenery) ? data.scenery : DEFAULT_SCENERY
+    this.sceneryDef = SCENERIES[this.sceneryName]
+  }
+
+  preload() {
+    this.sceneryDef.load(this)
+    loadLadyAssets(this)
+  }
+
+  create() {
+    const { depth } = this.sceneryDef
+    const scenery = this.sceneryDef.create(this)
+
+    createLadyAnimations(this)
+    this.add
+      .ellipse(LADY_X, LADY_FEET_Y + 1, 96, 10, 0x000000, 0.25)
+      .setDepth(depth.SHADOW)
+    const lady = this.add
+      .sprite(LADY_X, LADY_FEET_Y, LADY_RUN_SHEET)
+      .setOrigin(0.5, 1)
+      .setScale(LADY_SCALE)
+      .setDepth(depth.LADY)
+    lady.play(LADY_RUN_ANIM)
+
+    // De noche la penumbra se come a Lady y a los aldeanos: se dibuja encima una copia aclarada.
+    const nightLift = createNightLift(this, {
+      // Lady por encima de los aldeanos, como de dia.
+      targets: [{ sprite: lady, height: lady.displayHeight, depth: 20.25 }, ...scenery.liftTargets],
+    })
+    this.stage = { scenery, lady, nightLift }
+
+    this.cameras.main.fadeIn(700)
+
+    const events = this.game.events
+    onLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
+    onLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
+    onLadyEvent(events, LADY_EVENTS.SPEED, this.handleSpeed, this)
+    onLadyEvent(events, LADY_EVENTS.TIME, this.handleTime, this)
+    onLadyEvent(events, LADY_EVENTS.WEATHER, this.handleWeather, this)
+    onLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
+      offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
+      offLadyEvent(events, LADY_EVENTS.SPEED, this.handleSpeed, this)
+      offLadyEvent(events, LADY_EVENTS.TIME, this.handleTime, this)
+      offLadyEvent(events, LADY_EVENTS.WEATHER, this.handleWeather, this)
+      offLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
+    })
+
+    // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
+    const registry = this.game.registry
+    this.handleSpeed(readNumber(registry, STATE.SPEED, 1))
+    if (registry.get(STATE.PAUSED)) this.handlePause()
+    this.handleTime(readTime(registry))
+    this.handleWeather(readWeather(registry))
+  }
+
+  update(_time: number, delta: number) {
+    const stage = this.stage
+    if (!stage) return
+    stage.scenery.update(delta)
+    const night = stage.scenery.climate.fx.nightDark.intensity
+    stage.nightLift.setEnabled(night > 0.001)
+    stage.nightLift.setIntensity(night)
+  }
+
+  // Los manejadores se enganchan al final de create(), con la escena ya montada.
+  private readonly handlePlay = () => {
+    this.game.registry.set(STATE.PAUSED, false)
+    this.stage?.lady.anims.resume()
+    this.stage?.scenery.setPaused(false)
+  }
+
+  private readonly handlePause = () => {
+    this.game.registry.set(STATE.PAUSED, true)
+    this.stage?.lady.anims.pause()
+    this.stage?.scenery.setPaused(true)
+  }
+
+  private readonly handleSpeed = (multiplier: number) => {
+    this.game.registry.set(STATE.SPEED, multiplier)
+    const stage = this.stage
+    if (!stage) return
+    stage.lady.anims.timeScale = multiplier
+    stage.scenery.setSpeed(multiplier)
+  }
+
+  private readonly handleTime = (name: TimeName) => {
+    this.game.registry.set(STATE.TIME, name)
+    this.stage?.scenery.setTime(name)
+  }
+
+  private readonly handleWeather = (name: WeatherName) => {
+    this.game.registry.set(STATE.WEATHER, name)
+    this.stage?.scenery.setWeather(name)
+  }
+
+  // Cambia de escenario reiniciando la escena. La hora y el clima elegidos se mantienen.
+  private readonly handleScenery = (name: SceneryName) => {
+    if (!isSceneryName(name) || name === this.sceneryName) return
+    const data: ForestSceneData = { scenery: name }
+    this.scene.restart(data)
+  }
+}

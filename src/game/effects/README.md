@@ -1,6 +1,6 @@
 # Biblioteca de efectos
 
-Efectos visuales reutilizables para escenarios de Phaser. Cada uno vive en su archivo y se importa por separado. El escenario decide cuales usa y con que valores; la biblioteca implementa la logica. Ejemplo real: `../scenery/ForestScenery.js`.
+Efectos visuales reutilizables para escenarios de Phaser. Cada uno vive en su archivo y se importa por separado. El escenario decide cuales usa y con que valores; la biblioteca implementa la logica. Ejemplo real: `../scenery/climate.js`.
 
 ## Como usar un efecto en otro escenario
 

@@ -1,0 +1,61 @@
+import type Phaser from 'phaser'
+import type { SceneryName } from './scenery/sceneries'
+import type { TimeName, WeatherName } from './scenery/ambiences'
+
+// Eventos que usan los controles de prueba (React) para hablar con la escena (Phaser).
+export interface LadyEventNames {
+  readonly PLAY: 'lady:play'
+  readonly PAUSE: 'lady:pause'
+  readonly SPEED: 'lady:speed'
+  readonly TIME: 'lady:time'
+  readonly WEATHER: 'lady:weather'
+  readonly SCENERY: 'lady:scenery'
+}
+
+export const LADY_EVENTS: LadyEventNames = {
+  PLAY: 'lady:play',
+  PAUSE: 'lady:pause',
+  SPEED: 'lady:speed',
+  TIME: 'lady:time',
+  WEATHER: 'lady:weather',
+  SCENERY: 'lady:scenery',
+}
+
+// Argumentos que lleva cada evento. Phaser tipa los suyos como any; estas funciones fijan los
+// de Lady Run en un solo sitio para que quien emite y quien escucha no puedan desacordarse.
+export interface LadyEventArgs {
+  'lady:play': []
+  'lady:pause': []
+  'lady:speed': [multiplier: number]
+  'lady:time': [time: TimeName]
+  'lady:weather': [weather: WeatherName]
+  'lady:scenery': [scenery: SceneryName]
+}
+
+export type LadyEventName = keyof LadyEventArgs
+
+export function emitLadyEvent<E extends LadyEventName>(
+  events: Phaser.Events.EventEmitter,
+  event: E,
+  ...args: LadyEventArgs[E]
+): void {
+  events.emit(event, ...args)
+}
+
+export function onLadyEvent<E extends LadyEventName>(
+  events: Phaser.Events.EventEmitter,
+  event: E,
+  handler: (...args: LadyEventArgs[E]) => void,
+  context: object,
+): void {
+  events.on(event, handler, context)
+}
+
+export function offLadyEvent<E extends LadyEventName>(
+  events: Phaser.Events.EventEmitter,
+  event: E,
+  handler: (...args: LadyEventArgs[E]) => void,
+  context: object,
+): void {
+  events.off(event, handler, context)
+}

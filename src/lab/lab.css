@@ -1,0 +1,269 @@
+/* Interfaz del laboratorio. Movil vertical primero: previsualizacion fija arriba, reproduccion y
+   pestañas debajo, y el panel de la seccion con desplazamiento propio. En horizontal (movil
+   apaisado, tablet, escritorio) la previsualizacion ocupa la izquierda y los controles la derecha.
+   Todas las clases empiezan por `lab-` para no afectar a nada fuera del laboratorio. */
+
+.lab {
+  --lab-bg: #0d0e13;
+  --lab-surface: #151722;
+  --lab-surface-2: #1d2030;
+  --lab-border: #2a2e44;
+  --lab-text: #eceef6;
+  --lab-muted: #9aa1bd;
+  --lab-accent: #7c9cff;
+  --lab-accent-soft: rgba(124, 156, 255, 0.16);
+  --lab-accent-text: #0b0d16;
+
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  background: var(--lab-bg);
+  color: var(--lab-text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.9rem;
+}
+
+.lab-title {
+  display: none;
+}
+
+/* Previsualizacion: mantiene la proporcion del lienzo de Phaser (860x440). */
+.lab-preview {
+  display: grid;
+  aspect-ratio: 860 / 440;
+  overflow: hidden;
+  background: #000;
+}
+
+.lab-preview .phaser-host {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Reproduccion */
+.lab-playback {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  background: var(--lab-surface);
+}
+
+.lab-playback-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.lab-button {
+  min-height: 2.75rem;
+  border: 1px solid var(--lab-border);
+  border-radius: 0.6rem;
+  background: var(--lab-surface-2);
+  color: var(--lab-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lab-button-active {
+  border-color: transparent;
+  background: var(--lab-accent);
+  color: var(--lab-accent-text);
+}
+
+.lab-speed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lab-speed-range {
+  min-width: 0;
+  accent-color: var(--lab-accent);
+}
+
+.lab-speed-value {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Pestañas */
+.lab-nav {
+  border-bottom: 1px solid var(--lab-border);
+  background: var(--lab-surface);
+}
+
+.lab-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lab-tab {
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--lab-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lab-tab-active {
+  border-bottom-color: var(--lab-accent);
+  color: var(--lab-text);
+}
+
+/* Panel de la seccion activa */
+.lab-panel {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lab-field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lab-field-label {
+  color: var(--lab-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lab-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.lab-choice {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--lab-border);
+  border-radius: 0.6rem;
+  background: var(--lab-surface);
+  color: var(--lab-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lab-choice-active {
+  border-color: var(--lab-accent);
+  background: var(--lab-accent-soft);
+  font-weight: 700;
+}
+
+/* Acordeon de categorias (seccion Escenarios). */
+.lab-accordion {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lab-accordion-item {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lab-accordion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--lab-border);
+  border-radius: 0.6rem;
+  background: var(--lab-surface-2);
+  color: var(--lab-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lab-accordion-header::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--lab-muted);
+  border-bottom: 2px solid var(--lab-muted);
+  transform: rotate(45deg);
+}
+
+.lab-accordion-header-open::after {
+  transform: rotate(225deg);
+}
+
+.lab-accordion-body {
+  padding-left: 0.75rem;
+}
+
+.lab-accordion-header:focus-visible,
+.lab-button:focus-visible,
+.lab-tab:focus-visible,
+.lab-choice:focus-visible,
+.lab-speed-range:focus-visible {
+  outline: 2px solid var(--lab-accent);
+  outline-offset: 2px;
+}
+
+/* Horizontal: previsualizacion a la izquierda, controles a la derecha. */
+@media (min-width: 40rem) and (orientation: landscape) {
+  .lab {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 32vw, 24rem);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+
+  .lab-title {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0.9rem 1rem 0.4rem;
+    background: var(--lab-surface);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .lab-preview {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    aspect-ratio: auto;
+  }
+
+  .lab-playback {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .lab-nav {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .lab-panel {
+    grid-column: 2;
+    grid-row: 4;
+  }
+}
+
+/* Movil apaisado: poca altura, sin titulo. */
+@media (orientation: landscape) and (max-height: 34rem) {
+  .lab-title {
+    display: none;
+  }
+}
