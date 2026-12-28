@@ -1,3 +1,5 @@
+import type { SceneryCategory } from '../scenery/types'
+
 // Tipos de la biblioteca de obstaculos. Es solo grafica: no hay colisiones ni mecanicas.
 
 export type ObstacleCategory = 'terrestre' | 'aereo'
@@ -18,6 +20,8 @@ export interface ObstacleSettings {
 export interface ObstacleEntry {
   name: string
   category: ObstacleCategory
+  // Escenarios (por su categoria) donde el original usa este obstaculo.
+  habitats: SceneryCategory[]
   // Hoja de fotogramas en fila, todos del mismo tamaño.
   sheet: string
   frameWidth: number

@@ -181,7 +181,7 @@ export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions
   return createEffect({
     objects: [...buildings.map((b) => b.glow), ...lights.flatMap((l) => (l.pool ? [l.pool, l.glass, l.halo] : [l.glass, l.halo]))],
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       const anchor = { speed: c.speed, loopWidth: c.loopWidth }
       const screenW = scene.scale.width
       const sun = c.sunSide ? c.sunSide.level() : 0
@@ -197,7 +197,7 @@ export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions
       buildings.forEach((b, i) => {
         let lit = b.members.reduce((sum, m) => sum + state[m], 0) / b.members.length
         const breath = 0.9 + 0.1 * ruido1(t * 0.1 + (i >> 1) * 3.7, c.seed + 4)
-        const x = anchorX(b.cx, t, anchor) + (i % 2) * c.loopWidth
+        const x = anchorX(b.cx, scroll, anchor) + (i % 2) * c.loopWidth
         lit *= shade(x, sun)
         const visible = lit > 0.001 && x < screenW + 200
         b.glow.setVisible(visible)
@@ -205,7 +205,7 @@ export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions
       })
 
       lights.forEach((l, i) => {
-        const x = anchorX(l.cx, t, anchor) + (i % 2) * c.loopWidth
+        const x = anchorX(l.cx, scroll, anchor) + (i % 2) * c.loopWidth
         const k = state[i >> 1] * shade(x, sun)
         const visible = k > 0.001 && x < screenW + 120
         l.glass.setVisible(visible)

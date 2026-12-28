@@ -5,6 +5,8 @@ export const LADY_RUN_SHEET = 'lady-run'
 
 // Hoja derivada de lady-1.webp del juego original (WebP animado de 4 fotogramas,
 // 250x200, 130 ms cada uno), con los fotogramas colocados en fila sin cambiar pixeles.
+// La hoja trae 4 fotogramas de carrera (0 a 3) y la pose de salto (4), derivada de lady-2.webp del original.
+export const LADY_JUMP_FRAME = 4
 export const LADY_FRAME_WIDTH = 250
 export const LADY_FRAME_HEIGHT = 200
 

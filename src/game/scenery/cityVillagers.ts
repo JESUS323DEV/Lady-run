@@ -37,9 +37,8 @@ function animationKey(sheet: string): string {
 export interface CityVillagers {
   // Para aclararlos de noche (createNightLift).
   readonly liftTargets: NightLiftTarget[]
-  update(t: number): void
+  update(t: number, scroll: number): void
   setPaused(paused: boolean): void
-  setSpeed(multiplier: number): void
   destroy(): void
 }
 
@@ -48,8 +47,8 @@ interface VillagersOptions {
   depth: number
 }
 
-// Devuelve { update(t), setPaused, setSpeed, destroy }. `t` es el mismo tiempo del escenario y
-// `worldSpeed` la velocidad a la que se desplaza el fondo (px/s).
+// Devuelve { update(t, scroll), setPaused, destroy }. `t` es el reloj ambiental del escenario (su paso) y
+// `scroll` el del mundo (lo que pasa bajo sus pies); `worldSpeed` es la velocidad base del fondo (px/s).
 export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth }: VillagersOptions): CityVillagers {
   Object.values(VILLAGER_SHEETS).forEach((sheet) => {
     scene.textures.get(sheet).setFilter(Phaser.Textures.FilterMode.LINEAR)
@@ -79,17 +78,14 @@ export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth }: 
   const period = SCREEN_WIDTH + MARGIN * 2
   return {
     liftTargets: items.map(({ sprite }) => ({ sprite, height: FIGURE_HEIGHT })),
-    update(t) {
+    update(t, scroll) {
       items.forEach(({ sprite, config }) => {
-        const speed = config.direction * config.walk - worldSpeed
-        sprite.x = mod(config.x + MARGIN + speed * t, period) - MARGIN
+        // Su paso va a ritmo normal (t); el mundo que pasa bajo sus pies, con la velocidad del suelo (scroll).
+        sprite.x = mod(config.x + MARGIN + config.direction * config.walk * t - worldSpeed * scroll, period) - MARGIN
       })
     },
     setPaused(paused) {
       items.forEach(({ sprite }) => (paused ? sprite.anims.pause() : sprite.anims.resume()))
-    },
-    setSpeed(multiplier) {
-      items.forEach(({ sprite }) => (sprite.anims.timeScale = multiplier))
     },
     destroy() {
       items.forEach(({ sprite }) => sprite.destroy())

@@ -10,6 +10,8 @@ import { loadObstacleAssets, createObstacleAnimations } from '../obstacles/loade
 import { createObstacleRunner, type ObstacleRunner } from '../obstacles/ObstacleRunner'
 import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleSettings } from '../obstacles/types'
+import { createRunGame, type RunGame } from '../run/RunGame'
+import { PRESS_DEBOUNCE_MS } from '../run/config'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
 const LADY_SCALE = 0.5
@@ -37,6 +39,7 @@ interface Stage {
   lady: Phaser.GameObjects.Sprite
   nightLift: Effect
   obstacles: ObstacleRunner
+  run: RunGame
 }
 
 // El registro de Phaser devuelve any: cada lectura se valida antes de usarla.
@@ -100,7 +103,41 @@ export default class ForestScene extends Phaser.Scene {
       // Lady por encima de los aldeanos, como de dia.
       targets: [{ sprite: lady, height: lady.displayHeight, depth: 20.25 }, ...scenery.liftTargets],
     })
-    this.stage = { scenery, lady, nightLift, obstacles }
+    // Prototipo de Modo Libre: se activa desde la pestaña Jugar y toma el control de Lady y del ritmo del escenario.
+    const run = createRunGame(this, {
+      lady,
+      ladyX: LADY_X,
+      groundY,
+      depth: depth.LADY - 0.1,
+      habitat: this.sceneryDef.category,
+      setWorldSpeed: (multiplier) => {
+        const speed = multiplier ?? readNumber(this.game.registry, STATE.SPEED, 1)
+        lady.anims.timeScale = speed
+        scenery.setSpeed(speed)
+      },
+      freezeWorld: (frozen) => {
+        scenery.setPaused(frozen)
+        if (frozen) lady.anims.pause()
+        else lady.anims.resume()
+      },
+    })
+    this.stage = { scenery, lady, nightLift, obstacles, run }
+
+    // Un toque o una tecla saltan (o reintentan al perder); solo tienen efecto durante una partida.
+    let lastPress = -Infinity
+    const press = () => {
+      const now = this.time.now
+      if (now - lastPress < PRESS_DEBOUNCE_MS) return
+      lastPress = now
+      run.press()
+    }
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, press)
+    // Mantener la tecla pulsada repite el evento: solo cuenta la primera pulsacion.
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.repeat) press()
+    }
+    this.input.keyboard?.on('keydown-SPACE', onKey)
+    this.input.keyboard?.on('keydown-UP', onKey)
 
     this.cameras.main.fadeIn(700)
 
@@ -113,6 +150,8 @@ export default class ForestScene extends Phaser.Scene {
     onLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
     onLadyEvent(events, LADY_EVENTS.OBSTACLE, this.handleObstacle, this)
     onLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
+    onLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
+    onLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
       offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
@@ -122,6 +161,8 @@ export default class ForestScene extends Phaser.Scene {
       offLadyEvent(events, LADY_EVENTS.SCENERY, this.handleScenery, this)
       offLadyEvent(events, LADY_EVENTS.OBSTACLE, this.handleObstacle, this)
       offLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
+      offLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
+      offLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
     })
 
     // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
@@ -142,6 +183,7 @@ export default class ForestScene extends Phaser.Scene {
     if (!stage) return
     stage.scenery.update(delta)
     stage.obstacles.update(delta)
+    stage.run.update(delta)
     const night = stage.scenery.climate.fx.nightDark.intensity
     stage.nightLift.setEnabled(night > 0.001)
     stage.nightLift.setIntensity(night)
@@ -151,8 +193,10 @@ export default class ForestScene extends Phaser.Scene {
   private readonly handlePlay = () => {
     this.game.registry.set(STATE.PAUSED, false)
     this.stage?.lady.anims.resume()
-    this.stage?.scenery.setPaused(false)
+    // Al perder, el mundo queda parado hasta reintentar.
+    if (!this.stage?.run.over) this.stage?.scenery.setPaused(false)
     this.stage?.obstacles.setPaused(false)
+    this.stage?.run.setPaused(false)
   }
 
   private readonly handlePause = () => {
@@ -160,6 +204,7 @@ export default class ForestScene extends Phaser.Scene {
     this.stage?.lady.anims.pause()
     this.stage?.scenery.setPaused(true)
     this.stage?.obstacles.setPaused(true)
+    this.stage?.run.setPaused(true)
   }
 
   private readonly handleSpeed = (multiplier: number) => {
@@ -178,6 +223,20 @@ export default class ForestScene extends Phaser.Scene {
   private readonly handleWeather = (name: WeatherName) => {
     this.game.registry.set(STATE.WEATHER, name)
     this.stage?.scenery.setWeather(name)
+  }
+
+  private readonly handleRunStart = () => {
+    const stage = this.stage
+    if (!stage) return
+    stage.obstacles.setSuspended(true)
+    stage.run.start()
+  }
+
+  private readonly handleRunStop = () => {
+    const stage = this.stage
+    if (!stage) return
+    stage.run.stop()
+    stage.obstacles.setSuspended(false)
   }
 
   private readonly handleObstacle = (id: ObstacleId) => {

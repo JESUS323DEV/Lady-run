@@ -80,9 +80,9 @@ export function createStars(scene: Phaser.Scene, options: StarsOptions = {}): Ef
   return createEffect({
     objects: stars.map((s) => s.sprite),
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       stars.forEach((s, i) => {
-        const x = mod(s.baseX - t * c.speed, period) - margin
+        const x = mod(s.baseX - scroll * c.speed, period) - margin
         const flick = 1 - c.twinkle + c.twinkle * ruido1(t * s.rate + i * 5.3, c.seed)
         s.sprite.setPosition(c.area.x + x, s.y).setAlpha(c.opacity * level * s.bright * flick)
       })

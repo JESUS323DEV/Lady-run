@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { obstacleKey } from './loader'
+import { createObstacleSprite } from './obstacleSprite'
 import { getObstacle, isAnimated, type ObstacleId } from './registry'
 import type { ObstacleSettings } from './types'
 
@@ -7,6 +7,8 @@ export interface ObstacleRunner {
   show(id: ObstacleId): void
   setSettings(settings: ObstacleSettings): void
   setPaused(paused: boolean): void
+  // Oculta y detiene el obstaculo (mientras se juega una partida) o lo devuelve.
+  setSuspended(suspended: boolean): void
   update(delta: number): void
 }
 
@@ -25,6 +27,7 @@ export function createObstacleRunner(scene: Phaser.Scene, { groundY, depth }: Ru
   let settings: ObstacleSettings | null = null
   let animated = false
   let paused = false
+  let suspended = false
 
   const apply = () => {
     if (!sprite || !settings) return
@@ -36,15 +39,11 @@ export function createObstacleRunner(scene: Phaser.Scene, { groundY, depth }: Ru
     show(id) {
       sprite?.destroy()
       const obstacle = getObstacle(id)
-      const key = obstacleKey(id)
       settings = settings ?? obstacle.defaults
       animated = isAnimated(obstacle)
-      sprite = scene.add.sprite(0, groundY, key).setOrigin(0.5, 1).setDepth(depth)
-      if (animated) {
-        sprite.play(key)
-        if (paused) sprite.anims.pause()
-      }
-      apply()
+      sprite = createObstacleSprite(scene, id, { x: 0, groundY, depth, ...settings })
+      if (animated && paused) sprite.anims.pause()
+      sprite.setVisible(!suspended)
       sprite.setX(width + sprite.displayWidth / 2)
     },
     setSettings(next) {
@@ -57,8 +56,12 @@ export function createObstacleRunner(scene: Phaser.Scene, { groundY, depth }: Ru
       if (value) sprite.anims.pause()
       else sprite.anims.resume()
     },
+    setSuspended(value) {
+      suspended = value
+      sprite?.setVisible(!value)
+    },
     update(delta) {
-      if (!sprite || !settings || paused) return
+      if (!sprite || !settings || paused || suspended) return
       const half = sprite.displayWidth / 2
       const x = sprite.x - (settings.travelSpeed * delta) / 1000
       sprite.setX(x < -half ? width + half : x)

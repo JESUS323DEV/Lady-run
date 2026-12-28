@@ -73,8 +73,8 @@ export function createMoon(scene: Phaser.Scene, options: MoonOptions = {}): Effe
   return createEffect({
     objects: [halo, disc, ...craters.map((k) => k.shape)],
     intensity: c.intensity,
-    draw(t, level) {
-      const x = mod(c.x - t * c.speed + margin, period) - margin
+    draw(_t, level, scroll) {
+      const x = mod(c.x - scroll * c.speed + margin, period) - margin
       halo.setPosition(x, c.y).setAlpha(c.haloOpacity * level)
       disc.setPosition(x, c.y).setAlpha(c.opacity * level)
       craters.forEach((k) => k.shape.setPosition(x + k.dx, c.y + k.dy).setAlpha(0.35 * level))

@@ -127,7 +127,7 @@ export interface ClimateOptions {
 export interface Climate {
   readonly fx: ClimateFx
   fade(delta: number): void
-  update(t: number): void
+  update(t: number, scroll: number): void
   setTime(name: TimeName): void
   setWeather(name: WeatherName): void
   destroy(): void
@@ -440,9 +440,9 @@ export function createClimate(
   return {
     fx,
     fade,
-    update(t) {
+    update(t, scroll) {
       applyStorm()
-      entries.forEach(([, effect]) => effect.update(t))
+      entries.forEach(([, effect]) => effect.update(t, scroll))
     },
     setTime(name: TimeName) {
       if (!TIMES[name]) return

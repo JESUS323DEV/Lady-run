@@ -57,10 +57,10 @@ export function createFog(scene: Phaser.Scene, options: FogOptions = {}): Effect
   return createEffect({
     objects: blobs,
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       blobs.forEach((s, i) => {
         const v = c.speed * (0.6 + azar(i, c.seed, 1) * 0.8)
-        const x = mod(azar(i, c.seed, 2) * loop + v * t, loop) - margin
+        const x = mod(azar(i, c.seed, 2) * loop + v * scroll, loop) - margin
         const y = c.y + (azar(i, c.seed, 3) - 0.5) * c.height + Math.sin(t * 0.35 + azar(i, c.seed, 4) * 6.283) * 6
         const r = c.radius * (0.6 + azar(i, c.seed, 5) * 0.8)
         const breathe = 0.35 + 0.65 * ruido1(t * 0.22 + i * 3.7, c.seed)

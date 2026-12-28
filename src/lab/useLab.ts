@@ -48,6 +48,10 @@ export interface Lab {
   obstacleSettings: ObstacleSettings
   selectObstacle(id: ObstacleId): void
   changeObstacleSetting(key: keyof ObstacleSettings, value: number): void
+  // Partida del prototipo de Modo Libre en curso.
+  running: boolean
+  startRun(): void
+  stopRun(): void
   play(): void
   pause(): void
   changeSpeed(value: number): void
@@ -65,6 +69,7 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   const [scenery, setScenery] = useState(DEFAULT_SCENERY)
   const [time, setTime] = useState(DEFAULT_TIME)
   const [weather, setWeather] = useState(DEFAULT_WEATHER)
+  const [running, setRunning] = useState(false)
   const [obstacle, setObstacle] = useState<ObstacleId | null>(null)
   const [obstacleSettings, setObstacleSettings] = useState<ObstacleSettings>(NO_OBSTACLE_SETTINGS)
 
@@ -93,6 +98,8 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
 
   const changeScenery = useCallback((value: SceneryName) => {
     setScenery(value)
+    // Cambiar de escenario reinicia la escena y termina la partida en curso.
+    setRunning(false)
     emit(LADY_EVENTS.SCENERY, value)
   }, [emit])
 
@@ -121,6 +128,19 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     emit(LADY_EVENTS.OBSTACLE_SETTINGS, next)
   }, [emit, obstacleSettings])
 
+  // Empezar parte siempre de la reproduccion activa, para que la partida no arranque en pausa.
+  const startRun = useCallback(() => {
+    setPlaying(true)
+    setRunning(true)
+    emit(LADY_EVENTS.PLAY)
+    emit(LADY_EVENTS.RUN_START)
+  }, [emit])
+
+  const stopRun = useCallback(() => {
+    setRunning(false)
+    emit(LADY_EVENTS.RUN_STOP)
+  }, [emit])
+
   return {
     playing,
     speed,
@@ -133,6 +153,9 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     variantsOf: sceneriesOf,
     times: SCENERIES[scenery].times,
     weathers: SCENERIES[scenery].weathers,
+    running,
+    startRun,
+    stopRun,
     obstacleCategories: OBSTACLE_CATEGORIES,
     obstaclesOf,
     obstacle,

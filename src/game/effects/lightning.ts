@@ -154,7 +154,7 @@ export function createLightning(scene: Phaser.Scene, options: LightningOptions =
     },
   })
   return {
-    update: (t) => effect.update(t),
+    update: (t, scroll) => effect.update(t, scroll),
     setEnabled: (value) => effect.setEnabled(value),
     setIntensity: (value) => effect.setIntensity(value),
     destroy: () => effect.destroy(),

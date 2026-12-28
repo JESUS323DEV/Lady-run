@@ -45,7 +45,9 @@ export default class LayeredScenery implements Scenery {
   readonly climate: Climate
   // Este escenario no aporta personajes propios que aclarar de noche.
   readonly liftTargets: readonly NightLiftTarget[] = []
+  // Reloj ambiental (a ritmo normal: lluvia, humo) y reloj del mundo (con la velocidad del suelo).
   private t = 0
+  private scroll = 0
   private speedMultiplier = 1
   private paused = false
 
@@ -100,17 +102,18 @@ export default class LayeredScenery implements Scenery {
 
   private applyTime(): void {
     this.layers.forEach(({ a, b, speed }) => {
-      const offset = (this.t * speed) % WIDTH
+      const offset = (this.scroll * speed) % WIDTH
       a.x = -offset
       b.x = WIDTH - offset
     })
-    this.climate.update(this.t)
+    this.climate.update(this.t, this.scroll)
   }
 
   update(delta: number): void {
     this.climate.fade(delta)
     if (this.paused) return
-    this.t += (delta / 1000) * this.speedMultiplier
+    this.t += delta / 1000
+    this.scroll += (delta / 1000) * this.speedMultiplier
     this.applyTime()
   }
 }

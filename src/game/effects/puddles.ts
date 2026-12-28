@@ -120,9 +120,9 @@ export function createPuddles(scene: Phaser.Scene, options: PuddlesOptions = {})
   return createEffect({
     objects: puddles.flatMap((p) => [p.water, p.sheen, ...p.rings.map((r) => r.sprite)]),
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       puddles.forEach((p) => {
-        const x = mod(p.baseX - t * c.speed, period) - margin
+        const x = mod(p.baseX - scroll * c.speed, period) - margin
         p.water.setPosition(x, p.y).setAlpha(c.opacity * level)
         p.sheen.setPosition(x - p.width * 0.08, p.y - p.height * 0.12).setAlpha(c.sheenOpacity * level)
         p.rings.forEach((r) => {

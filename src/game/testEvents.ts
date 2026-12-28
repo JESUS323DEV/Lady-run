@@ -14,6 +14,8 @@ export interface LadyEventNames {
   readonly SCENERY: 'lady:scenery'
   readonly OBSTACLE: 'lady:obstacle'
   readonly OBSTACLE_SETTINGS: 'lady:obstacle-settings'
+  readonly RUN_START: 'lady:run-start'
+  readonly RUN_STOP: 'lady:run-stop'
 }
 
 export const LADY_EVENTS: LadyEventNames = {
@@ -25,6 +27,8 @@ export const LADY_EVENTS: LadyEventNames = {
   SCENERY: 'lady:scenery',
   OBSTACLE: 'lady:obstacle',
   OBSTACLE_SETTINGS: 'lady:obstacle-settings',
+  RUN_START: 'lady:run-start',
+  RUN_STOP: 'lady:run-stop',
 }
 
 // Argumentos que lleva cada evento. Phaser tipa los suyos como any; estas funciones fijan los
@@ -38,6 +42,8 @@ export interface LadyEventArgs {
   'lady:scenery': [scenery: SceneryName]
   'lady:obstacle': [obstacle: ObstacleId]
   'lady:obstacle-settings': [settings: ObstacleSettings]
+  'lady:run-start': []
+  'lady:run-stop': []
 }
 
 export type LadyEventName = keyof LadyEventArgs

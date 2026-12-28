@@ -81,7 +81,7 @@ export function createChimneySmoke(scene: Phaser.Scene, options: ChimneySmokeOpt
   return createEffect({
     objects: puffs.map((p) => p.image),
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       const anchor = { speed: c.speed, loopWidth: c.loopWidth }
       puffs.forEach((p) => {
         const phase = azar(p.s, c.seed, 1) * c.lifetime
@@ -98,7 +98,7 @@ export function createChimneySmoke(scene: Phaser.Scene, options: ChimneySmokeOpt
           p.image.setVisible(false)
           return
         }
-        const x = anchorX(p.source.x + c.drift * age + Math.sin(age * 1.3 + r(1) * 6.283) * c.wobble + (r(2) - 0.5) * 4, t, anchor)
+        const x = anchorX(p.source.x + c.drift * age + Math.sin(age * 1.3 + r(1) * 6.283) * c.wobble + (r(2) - 0.5) * 4, scroll, anchor)
         const y = p.source.y - c.rise * age
         const radius = c.size[0] + (c.size[1] - c.size[0]) * Math.sqrt(u)
         p.image.setVisible(true).setPosition(x, y).setDisplaySize(radius * 2, radius * 1.7).setAlpha(alpha)

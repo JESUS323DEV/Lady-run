@@ -102,7 +102,7 @@ export function createWindowLights(scene: Phaser.Scene, options: WindowLightsOpt
   return createEffect({
     objects: lights.flatMap((l) => (l.pool ? [l.halo, l.core, l.pool.image] : [l.halo, l.core])),
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       const anchor = { speed: c.speed, loopWidth: c.loopWidth }
       lights.forEach((l, i) => {
         // Subida y bajada lenta: la luz se mueve entre ~0,3 y 1 segun su propio ruido.
@@ -111,7 +111,7 @@ export function createWindowLights(scene: Phaser.Scene, options: WindowLightsOpt
         const quick = 1 - c.flicker * ruido1(t * (2.5 + azar(i >> 1, c.seed, 2) * 2) + (i >> 1) * 7.1, c.seed + 9)
         const k = base * quick * l.strength * level
         const copy = i % 2
-        const x = anchorX(l.p.x, t, anchor) + copy * c.loopWidth
+        const x = anchorX(l.p.x, scroll, anchor) + copy * c.loopWidth
         const onScreen = x < scene.scale.width + 120
         l.halo.setVisible(onScreen)
         l.core.setVisible(onScreen)

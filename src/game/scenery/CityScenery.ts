@@ -58,7 +58,9 @@ export default class CityScenery implements Scenery {
   private readonly layers: BackgroundLayer[]
   private readonly villagers: CityVillagers
   readonly climate: Climate
+  // Reloj ambiental (a ritmo normal: lluvia, humo, aldeanos) y reloj del mundo (con la velocidad del suelo).
   private t = 0
+  private scroll = 0
   private speedMultiplier = 1
   private paused = false
 
@@ -138,7 +140,6 @@ export default class CityScenery implements Scenery {
 
   setSpeed(multiplier: number): void {
     this.speedMultiplier = multiplier
-    this.villagers.setSpeed(multiplier)
   }
 
   setPaused(paused: boolean): void {
@@ -148,18 +149,19 @@ export default class CityScenery implements Scenery {
 
   private applyTime(): void {
     this.layers.forEach(({ a, b, speed }) => {
-      const offset = (this.t * speed) % WIDTH
+      const offset = (this.scroll * speed) % WIDTH
       a.x = -offset
       b.x = WIDTH - offset
     })
-    this.villagers.update(this.t)
-    this.climate.update(this.t)
+    this.villagers.update(this.t, this.scroll)
+    this.climate.update(this.t, this.scroll)
   }
 
   update(delta: number): void {
     this.climate.fade(delta)
     if (this.paused) return
-    this.t += (delta / 1000) * this.speedMultiplier
+    this.t += delta / 1000
+    this.scroll += (delta / 1000) * this.speedMultiplier
     this.applyTime()
   }
 

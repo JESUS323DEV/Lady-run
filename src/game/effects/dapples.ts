@@ -56,9 +56,9 @@ export function createDapples(scene: Phaser.Scene, options: DapplesOptions = {})
   return createEffect({
     objects: blobs,
     intensity: c.intensity,
-    draw(t, level) {
+    draw(t, level, scroll) {
       blobs.forEach((s, i) => {
-        const x = mod(azar(i, c.seed, 1) * loop - c.speed * t, loop) - c.radius + (ruido1(t * 0.5 + i * 3.3, c.seed) - 0.5) * 30
+        const x = mod(azar(i, c.seed, 1) * loop - c.speed * scroll, loop) - c.radius + (ruido1(t * 0.5 + i * 3.3, c.seed) - 0.5) * 30
         const y = c.y + azar(i, c.seed, 2) * c.height + (ruido1(t * 0.4 + i * 5.1, c.seed + 1) - 0.5) * 12
         const r = c.radius * (0.5 + azar(i, c.seed, 3))
         const a = c.opacity * level * (0.4 + 0.6 * ruido1(t * 0.7 + i * 2.2, c.seed + 2))

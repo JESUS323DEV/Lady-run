@@ -1,4 +1,5 @@
 import { typedKeys } from '../effects/utils'
+import type { SceneryCategory } from '../scenery/types'
 import type { ObstacleCategory, ObstacleEntry, ObstacleSettings } from './types'
 import armadilloSheet from '../assets/obstacles/terrestres/obstaculo-armadillo.png'
 import gatoSheet from '../assets/obstacles/terrestres/obstaculo-gato1.png'
@@ -28,6 +29,7 @@ const STILL = [1000]
 // Lo que cambia de un obstaculo a otro; el resto lo pone el constructor de su categoria.
 interface Artwork {
   name: string
+  habitats: SceneryCategory[]
   sheet: string
   frameWidth: number
   frameHeight: number
@@ -54,20 +56,20 @@ const aerial = (art: Artwork): ObstacleEntry => entry('aereo', AERIAL_HEIGHT, ar
 // del juego). Para añadir uno nuevo: dejar su hoja en assets/obstacles/ y añadir una entrada aqui.
 // Las hojas se generaron desde los WebP originales sin cambiar pixeles, con las duraciones originales.
 export const OBSTACLES = {
-  'obstaculo-gato1': ground({ name: 'Gato bravo', sheet: gatoSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130] }),
-  'obstaculo-armadillo': ground({ name: 'Armadillo', sheet: armadilloSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130, 130] }),
-  'obstaculo-rata': ground({ name: 'Rata', sheet: rataSheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
-  'obstaculo-topo1': ground({ name: 'Topo', sheet: topoSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130, 130] }),
+  'obstaculo-gato1': ground({ name: 'Gato bravo', habitats: ['ciudad'], sheet: gatoSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130] }),
+  'obstaculo-armadillo': ground({ name: 'Armadillo', habitats: ['pradera'], sheet: armadilloSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130, 130] }),
+  'obstaculo-rata': ground({ name: 'Rata', habitats: ['minas'], sheet: rataSheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
+  'obstaculo-topo1': ground({ name: 'Topo', habitats: ['minas'], sheet: topoSheet, frameWidth: 96, frameHeight: 100, frameDurations: [130, 130, 130] }),
   // Nombre provisional: bloque de tierra con hierba encima.
-  obstaculo2: ground({ name: 'Bloque de tierra', sheet: obstaculo2Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
-  obstaculo3: ground({ name: 'Pinchos', sheet: obstaculo3Sheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 120, 120, 120, 120] }),
-  obstaculo4: ground({ name: 'Empalizada', sheet: obstaculo4Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
-  obstaculo6: ground({ name: 'Barricada de tablas', sheet: obstaculo6Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
-  'obstaculo-aereo': aerial({ name: 'Gaviota', sheet: aereoSheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
-  'obstaculo-aereo2': aerial({ name: 'Buitre', sheet: aereo2Sheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
-  'obstaculo-aereo3': aerial({ name: 'Cuervo', sheet: aereo3Sheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
-  'obstaculo-aereo-cuevas': aerial({ name: 'Murciélago', sheet: cuevasSheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
-  'obstaculo-aereo-cuevas2': aerial({ name: 'Polilla', sheet: cuevas2Sheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
+  obstaculo2: ground({ name: 'Bloque de tierra', habitats: ['minas'], sheet: obstaculo2Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
+  obstaculo3: ground({ name: 'Pinchos', habitats: ['ciudad', 'pradera'], sheet: obstaculo3Sheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 120, 120, 120, 120] }),
+  obstaculo4: ground({ name: 'Empalizada', habitats: ['ciudad', 'pradera'], sheet: obstaculo4Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
+  obstaculo6: ground({ name: 'Barricada de tablas', habitats: ['pradera'], sheet: obstaculo6Sheet, frameWidth: 96, frameHeight: 100, frameDurations: STILL }),
+  'obstaculo-aereo': aerial({ name: 'Gaviota', habitats: ['ciudad'], sheet: aereoSheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
+  'obstaculo-aereo2': aerial({ name: 'Buitre', habitats: ['pradera'], sheet: aereo2Sheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
+  'obstaculo-aereo3': aerial({ name: 'Cuervo', habitats: ['pradera'], sheet: aereo3Sheet, frameWidth: 96, frameHeight: 100, frameDurations: [120, 120, 120] }),
+  'obstaculo-aereo-cuevas': aerial({ name: 'Murciélago', habitats: ['minas'], sheet: cuevasSheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
+  'obstaculo-aereo-cuevas2': aerial({ name: 'Polilla', habitats: ['minas'], sheet: cuevas2Sheet, frameWidth: 100, frameHeight: 100, frameDurations: [120, 150, 120] }),
 }
 
 export type ObstacleId = keyof typeof OBSTACLES
@@ -91,6 +93,10 @@ export const OBSTACLE_CATEGORIES: ObstacleCategory[] = OBSTACLE_IDS.reduce<Obsta
 // Obstaculos de una categoria, en el orden del registro.
 export const obstaclesOf = (category: ObstacleCategory): ObstacleDef[] =>
   OBSTACLE_IDS.filter((id) => OBSTACLES[id].category === category).map(getObstacle)
+
+// Obstaculos de una categoria que el original usa en un tipo de escenario.
+export const obstacleIdsFor = (habitat: SceneryCategory, category: ObstacleCategory): ObstacleId[] =>
+  OBSTACLE_IDS.filter((id) => OBSTACLES[id].category === category && OBSTACLES[id].habitats.includes(habitat))
 
 export const isAnimated = (obstacle: ObstacleEntry): boolean => obstacle.frameDurations.length > 1
 

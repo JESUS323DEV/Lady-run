@@ -20,7 +20,7 @@ Cada `createX(scene, opciones)` devuelve:
 
 | Miembro | Que hace |
 | --- | --- |
-| `update(t)` | Coloca el efecto para el instante `t`. No hace nada si esta desactivado |
+| `update(t, scroll)` | Coloca el efecto para el instante `t` (reloj ambiental). `scroll` es el reloj del mundo, que avanza con la velocidad del suelo y solo usan los efectos que se desplazan con el fondo; si se omite vale `t`. No hace nada si esta desactivado |
 | `setEnabled(bool)` | Lo activa o desactiva sin afectar a los demas |
 | `setIntensity(n)` | Multiplica su opacidad (1 = la configurada) |
 | `destroy()` | Libera sus objetos de Phaser (se puede llamar mas de una vez) |
