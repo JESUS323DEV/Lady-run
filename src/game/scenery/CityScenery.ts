@@ -31,6 +31,8 @@ export const DEPTH = {
   VILLAGERS: 1.2,
   // Las luces van por encima de la penumbra del amanecer y del anochecer (20) para no apagarse.
   WINDOW_LIGHTS: 20.5,
+  // Cristal de los faroles del camino: detras de Lady (su halo sigue por encima de la penumbra).
+  GROUND_LANTERN_GLASS: 9.5,
   SMOKE: 4,
   SHADOW: 9,
   LADY: 10,
@@ -95,7 +97,7 @@ export default class CityScenery implements Scenery {
         lanterns: createLitWindows(scene, {
           texture: CITY_LANTERNS_LAYER, image: CITY_WINDOWS_IMAGE, windows: CITY_LANTERNS,
           seed: 9, haloScale: 6, haloOpacity: 0.5, glowOpacity: 0, stagger: 0.4, flicker: 0.12,
-          height: HEIGHT, ...anchored, depth: DEPTH.WINDOW_LIGHTS,
+          height: HEIGHT, ...anchored, depth: DEPTH.WINDOW_LIGHTS, groundGlassDepth: DEPTH.GROUND_LANTERN_GLASS,
         }),
         smoke: createChimneySmoke(scene, {
           seed: 3, sources: CHIMNEYS, puffs: 5, lifetime: 5.5, rise: 13, drift: 7, wobble: 4,
@@ -140,6 +142,7 @@ export default class CityScenery implements Scenery {
 
   setSpeed(multiplier: number): void {
     this.speedMultiplier = multiplier
+    this.climate.setWorldSpeed(multiplier)
   }
 
   setPaused(paused: boolean): void {

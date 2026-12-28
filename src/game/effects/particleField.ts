@@ -23,6 +23,7 @@ interface ParticleFieldOptions {
   opacity?: number
   additive?: boolean
   spin?: number
+  wind?: () => number
   depth?: number
   intensity?: number
 }
@@ -47,6 +48,8 @@ interface ParticleFieldOptions {
 //   opacity    opacidad maxima
 //   additive   true para mezcla aditiva (brillos)
 //   spin       radianes/s de giro (hojas)
+//   wind       funcion que devuelve una velocidad horizontal extra (px/s, negativa = izquierda), consultada
+//              en cada fotograma; sirve para empujar las particulas segun la velocidad del mundo
 //   depth      orden de dibujado
 //   intensity  multiplicador de opacidad
 export function createParticleField(scene: Phaser.Scene, options: ParticleFieldOptions = {}): Effect {
@@ -65,6 +68,7 @@ export function createParticleField(scene: Phaser.Scene, options: ParticleFieldO
     opacity: 1,
     additive: false,
     spin: 2,
+    wind: () => 0,
     depth: 0,
     intensity: 1,
     ...options,
@@ -82,6 +86,7 @@ export function createParticleField(scene: Phaser.Scene, options: ParticleFieldO
     objects: items.map((item) => item.s),
     intensity: c.intensity,
     draw(t, level) {
+      const wind = c.wind()
       for (let i = 0; i < c.count; i++) {
         const item = items[i]
         const offset = azar(i, c.seed, 1) * c.lifetime
@@ -92,7 +97,7 @@ export function createParticleField(scene: Phaser.Scene, options: ParticleFieldO
 
         const vx = c.vx[0] + (c.vx[1] - c.vx[0]) * r(1)
         const vy = c.vy[0] + (c.vy[1] - c.vy[0]) * r(2)
-        let x = c.area.x + r(3) * c.area.width + vx * age
+        let x = c.area.x + r(3) * c.area.width + (vx + wind) * age
         const y = c.area.y + r(4) * c.area.height + vy * age
         if (c.sway) x += Math.sin(age * c.sway.frequency * 6.283 + r(5) * 6.283) * c.sway.amplitude
 
@@ -119,7 +124,7 @@ export function createParticleField(scene: Phaser.Scene, options: ParticleFieldO
           item.s.setRotation(angle).setDisplaySize(size * 2, size * flip)
         } else if (c.shape === 'streak') {
           // Trazo alargado en la direccion del movimiento: largo 16*size, grueso 1.4*size.
-          item.s.setRotation(Math.atan2(vy, vx)).setDisplaySize(size * 16, size * 1.4)
+          item.s.setRotation(Math.atan2(vy, vx + wind)).setDisplaySize(size * 16, size * 1.4)
         } else {
           item.s.setDisplaySize(size * 6, size * 6)
         }

@@ -41,6 +41,7 @@ interface LitWindowsOptions {
   loopWidth?: number
   height?: number
   depth?: number
+  groundGlassDepth?: number
   intensity?: number
 }
 
@@ -80,9 +81,12 @@ interface BuildingGroup {
 //   loopWidth   ancho del fondo antes de repetirse (y de la pantalla)
 //   height      alto del fondo en pantalla
 //   depth       orden de dibujado
+//   groundGlassDepth  orden de dibujado del cristal (solo el cristal, no el halo ni el charco) de los elementos con
+//               `ground: true`; por defecto, depth. Sirve para que el cristal de un farol del camino quede detras
+//               de quien corre por el, mientras su halo sigue por encima
 //   intensity   multiplicador de opacidad
 export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions = {}): Effect {
-  const c: Required<LitWindowsOptions> = {
+  const c: Required<Omit<LitWindowsOptions, 'groundGlassDepth'>> = {
     texture: '',
     image: { width: 1, height: 1 },
     windows: [],
@@ -107,6 +111,7 @@ export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions
     intensity: 1,
     ...options,
   }
+  const groundGlassDepth = options.groundGlassDepth ?? c.depth
   const sx = c.loopWidth / c.image.width
   const sy = c.height / c.image.height
   const blob = blobTexture(scene)
@@ -163,7 +168,7 @@ export function createLitWindows(scene: Phaser.Scene, options: LitWindowsOptions
         ? scene.add.image(0, 0, blob).setTint(c.color).setBlendMode(Phaser.BlendModes.ADD)
           .setDisplaySize(c.poolSize[0], c.poolSize[1]).setDepth(c.depth)
         : null,
-      glass: scene.add.image(0, 0, c.texture, frame).setDisplaySize(width, height).setDepth(c.depth),
+      glass: scene.add.image(0, 0, c.texture, frame).setDisplaySize(width, height).setDepth(w.ground ? groundGlassDepth : c.depth),
       halo: scene.add.image(0, 0, blob).setTint(c.color).setBlendMode(Phaser.BlendModes.ADD)
         .setDisplaySize(size, size).setDepth(c.depth),
     }

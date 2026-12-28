@@ -94,6 +94,7 @@ export default class LayeredScenery implements Scenery {
 
   setSpeed(multiplier: number): void {
     this.speedMultiplier = multiplier
+    this.climate.setWorldSpeed(multiplier)
   }
 
   setPaused(paused: boolean): void {

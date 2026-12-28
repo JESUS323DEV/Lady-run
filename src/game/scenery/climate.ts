@@ -107,6 +107,13 @@ const DAWN_GATE: Partial<Record<EffectName, (progress: number) => number>> = {
 const DAWN_LIGHTS: EffectName[] = ['windowLights', 'lanterns']
 const LIGHTS_OFF_SECONDS = 8
 
+// Empuje de la lluvia: al ir mas rapido que la velocidad normal, el aire pasa por delante y las gotas se
+// inclinan hacia atras. Por cada unidad de velocidad del mundo sobre 1, las gotas ganan RAIN_PUSH px/s
+// hacia la izquierda (el avance del suelo a velocidad 1). El empuje sigue a la velocidad con un
+// suavizado de WIND_SMOOTH_SECONDS para que no haya saltos cuando cambia de tramo.
+const RAIN_PUSH = 120
+const WIND_SMOOTH_SECONDS = 0.6
+
 // Efectos que crea el clima, por nombre. Los de la ciudad (extraFx) solo estan en ese escenario.
 export type ClimateFx = Record<Exclude<ClimateEffectName, 'lightning'>, Effect> & {
   lightning: LightningEffect
@@ -128,6 +135,8 @@ export interface Climate {
   readonly fx: ClimateFx
   fade(delta: number): void
   update(t: number, scroll: number): void
+  // Velocidad del mundo como multiplicador (1 = normal): empuja la lluvia.
+  setWorldSpeed(multiplier: number): void
   setTime(name: TimeName): void
   setWeather(name: WeatherName): void
   destroy(): void
@@ -161,6 +170,9 @@ export function createClimate(
   }: ClimateOptions,
 ): Climate {
   const h = horizon / HEIGHT
+  let worldSpeed = 1
+  let pushSpeed = 1
+  const rainWind = () => -Math.max(0, pushSpeed - 1) * RAIN_PUSH
   const fx: ClimateFx = {
     ...extraFx,
     sunGlow: createSunGlow(scene, {
@@ -355,12 +367,12 @@ export function createClimate(
     rainFar: createParticleField(scene, {
       seed: 1, count: 120, lifetime: 0.65, area: { x: -150, y: -90, width: WIDTH + 300, height: 120 },
       vx: [-190, -140], vy: [650, 850], size: [0.9, 1.5], colors: [rgb(190, 210, 240)],
-      shape: 'streak', opacity: 0.32, depth: DEPTH.RAIN,
+      shape: 'streak', opacity: 0.32, depth: DEPTH.RAIN, wind: rainWind,
     }),
     rainNear: createParticleField(scene, {
       seed: 2, count: 40, lifetime: 0.45, area: { x: -150, y: -90, width: WIDTH + 300, height: 120 },
       vx: [-300, -230], vy: [1100, 1350], size: [1.6, 2.4], colors: [rgb(214, 228, 255)],
-      shape: 'streak', opacity: 0.4, depth: DEPTH.RAIN,
+      shape: 'streak', opacity: 0.4, depth: DEPTH.RAIN, wind: rainWind,
     }),
   }
 
@@ -393,6 +405,7 @@ export function createClimate(
     const T = TIMES[time]
     const W = WEATHERS[weather]
     if (T.dawn && Number.isFinite(delta)) dawnTime += delta / 1000
+    pushSpeed += (worldSpeed - pushSpeed) * Math.min(1, delta / 1000 / WIND_SMOOTH_SECONDS)
     const dawn = clamp01(dawnTime / DAWN_SECONDS)
     const lightsOut = T.dawn ? 1 - ramp(dawnTime - DAWN_SECONDS, 0, LIGHTS_OFF_SECONDS) : 1
     const approach = (current: number, goal: number, seconds: number): number => {
@@ -443,6 +456,9 @@ export function createClimate(
     update(t, scroll) {
       applyStorm()
       entries.forEach(([, effect]) => effect.update(t, scroll))
+    },
+    setWorldSpeed(multiplier: number) {
+      worldSpeed = multiplier
     },
     setTime(name: TimeName) {
       if (!TIMES[name]) return
