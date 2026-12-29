@@ -1,4 +1,4 @@
-import { useCallback, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import type Phaser from 'phaser'
 import { LADY_EVENTS, emitLadyEvent, type LadyEventArgs, type LadyEventName } from '../game/testEvents'
 import {
@@ -127,6 +127,22 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     setObstacleSettings(next)
     emit(LADY_EVENTS.OBSTACLE_SETTINGS, next)
   }, [emit, obstacleSettings])
+
+  // Durante una partida, espacio y flecha arriba son del juego. Si no, el boton que tenga el foco (por
+  // ejemplo "Reiniciar partida", el ultimo que se pulso) lo recibiria como un clic al soltar la tecla y
+  // reiniciaria la partida a cada salto. Phaser sigue recibiendo la tecla: esto solo anula la accion del navegador.
+  useEffect(() => {
+    if (!running) return
+    const keepForGame = (event: KeyboardEvent) => {
+      if (event.code === 'Space' || event.code === 'ArrowUp') event.preventDefault()
+    }
+    window.addEventListener('keydown', keepForGame)
+    window.addEventListener('keyup', keepForGame)
+    return () => {
+      window.removeEventListener('keydown', keepForGame)
+      window.removeEventListener('keyup', keepForGame)
+    }
+  }, [running])
 
   // Empezar parte siempre de la reproduccion activa, para que la partida no arranque en pausa.
   const startRun = useCallback(() => {
