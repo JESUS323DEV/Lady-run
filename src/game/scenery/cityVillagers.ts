@@ -45,11 +45,15 @@ export interface CityVillagers {
 interface VillagersOptions {
   worldSpeed: number
   depth: number
+  // Cuanto se baja o se sube la fila de los pies en esa x de pantalla (el suelo cambia entre barrios).
+  feetOffset?: (x: number) => number
+  // Si en esa x de pantalla hay sitio para ellos (en algun barrio no lo hay y se ocultan).
+  allowedAt?: (x: number) => boolean
 }
 
 // Devuelve { update(t, scroll), setPaused, destroy }. `t` es el reloj ambiental del escenario (su paso) y
 // `scroll` el del mundo (lo que pasa bajo sus pies); `worldSpeed` es la velocidad base del fondo (px/s).
-export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth }: VillagersOptions): CityVillagers {
+export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth, feetOffset, allowedAt }: VillagersOptions): CityVillagers {
   Object.values(VILLAGER_SHEETS).forEach((sheet) => {
     scene.textures.get(sheet).setFilter(Phaser.Textures.FilterMode.LINEAR)
     if (!scene.anims.exists(animationKey(sheet))) {
@@ -82,6 +86,8 @@ export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth }: 
       items.forEach(({ sprite, config }) => {
         // Su paso va a ritmo normal (t); el mundo que pasa bajo sus pies, con la velocidad del suelo (scroll).
         sprite.x = mod(config.x + MARGIN + config.direction * config.walk * t - worldSpeed * scroll, period) - MARGIN
+        sprite.y = config.feetY + (feetOffset ? feetOffset(sprite.x) : 0)
+        sprite.setVisible(allowedAt ? allowedAt(sprite.x) : true)
       })
     },
     setPaused(paused) {
