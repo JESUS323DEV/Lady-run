@@ -85,7 +85,7 @@ export default class LayeredScenery implements Scenery {
     const clouds = (image: Phaser.GameObjects.Image) => image.setScale(CLOUDS_SCALE).setY(cloudsY)
 
     const alternates = LANDSCAPES[landscape].alternates
-    const mainSequence = alternates && [{ texture: LANDSCAPES[landscape].texture, y: 0 }, ...alternates]
+    const mainSequence = alternates && [...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, y: 0 }, ...alternates]
 
     this.layers = [
       layer(SKY_TEXTURE, DEPTH.SKY, SKY_SPEED, full),

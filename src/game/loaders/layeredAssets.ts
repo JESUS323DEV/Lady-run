@@ -9,6 +9,9 @@ import meadowUrl from '../assets/meadow/paisaje.png'
 import cityFarUrl from '../assets/city/capas-nuevas/ciudadela.png'
 import cityStreetUrl from '../assets/city/capas-nuevas/calle.png'
 import cityStreet2Url from '../assets/city/capas-nuevas/calle-2.png'
+import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
+import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
+import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
 import cityGroundUrl from '../assets/city/capas-nuevas/suelo.png'
 
 export const SKY_TEXTURE = 'layered-sky'
@@ -30,6 +33,8 @@ export interface Landscape {
   // Otras imagenes que se alternan con la principal en el mismo orden, una tras otra (la principal
   // es la primera). `y` sube o baja esa imagen en pantalla para alinear su suelo con las demas.
   alternates?: Alternate[]
+  // Imagenes que van antes de la principal al empezar el ciclo (la entrada a la ciudad).
+  intro?: Alternate[]
 }
 
 export interface Alternate {
@@ -50,6 +55,12 @@ export interface ExtraLayer {
 
 export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'ciudad-capas'
 
+// La fortaleza (muralla entre dos torres grandes): guardada y lista para usarse, pero fuera del ciclo
+// de calles de la ciudad por capas por ahora. Para activarla, añadirla a `alternates` de
+// 'ciudad-capas'. Su camino empieza 28 px (de 896) mas abajo que el de las primeras calles, y se
+// deja 3 px mas bajo del ajuste exacto (-14) para que su base entre bajo el suelo.
+export const FORTRESS_STREET: Alternate = { texture: 'city-layers-street-3', url: cityStreet3Url, y: -11 }
+
 export const LANDSCAPES: Record<LandscapeName, Landscape> = {
   'minas-desierto': { texture: 'landscape-mines-desert', url: minesDesertUrl, horizon: 284, footY: 345 },
   'minas-desierto-2': { texture: 'landscape-mines-desert-2', url: minesDesert2Url, horizon: 193, footY: 335 },
@@ -63,6 +74,12 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     url: cityStreetUrl,
     horizon: 170,
     footY: 345,
+    intro: [
+      // Afueras con casitas: su camino empieza 57 px (de 896) mas abajo; se sube 3 px menos del ajuste exacto (-28).
+      { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
+      // Taller: sus edificios apoyan unos 8 px (de 896) mas abajo que los de la primera calle.
+      { texture: 'city-layers-workshop', url: cityWorkshopUrl, y: -1 },
+    ],
     alternates: [
       // Sus edificios acaban 59 px (de 896) mas abajo que los demas: se sube para que apoyen igual. Se
       // queda 3 px por debajo del ajuste exacto (-29) para que su base entre bajo el suelo y no deje
@@ -84,6 +101,7 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
   scene.load.image(CLOUDS_TEXTURE, cloudsUrl)
   const { texture, url } = LANDSCAPES[landscape]
   scene.load.image(texture, url)
+  LANDSCAPES[landscape].intro?.forEach((item) => scene.load.image(item.texture, item.url))
   LANDSCAPES[landscape].alternates?.forEach((alternate) => scene.load.image(alternate.texture, alternate.url))
   LANDSCAPES[landscape].extraLayers?.forEach((extra) => scene.load.image(extra.texture, extra.url))
 }
