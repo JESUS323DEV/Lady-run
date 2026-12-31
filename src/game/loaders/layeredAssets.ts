@@ -7,10 +7,13 @@ import minesForestUrl from '../assets/mines-forest/paisaje.png'
 import minesSnowUrl from '../assets/mines-snow/paisaje.png'
 import meadowUrl from '../assets/meadow/paisaje.png'
 import cityFarUrl from '../assets/city/capas-nuevas/ciudadela.png'
-import cityStreetUrl from '../assets/city/capas-nuevas/calle.png'
+import cityStreetUrl from '../assets/city/capas-nuevas/callejon.png'
 import cityStreet2Url from '../assets/city/capas-nuevas/calle-2.png'
 import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
 import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
+import cityMarketUrl from '../assets/city/capas-nuevas/mercado.png'
+import cityPlazaUrl from '../assets/city/capas-nuevas/plaza.png'
+import cityWallUrl from '../assets/city/capas-nuevas/muralla.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
 import { loadBirdAssets } from './birdAssets'
 import cityGroundUrl from '../assets/city/capas-nuevas/suelo.png'
@@ -28,6 +31,8 @@ export interface Landscape {
   url: string
   horizon: number
   footY: number
+  // Desplazamiento vertical de la imagen principal (para alinear su suelo con las demas).
+  y?: number
   // Capas extra de 1755x896 (la ciudad lejana por detras, el suelo por delante), cada una con su
   // velocidad (px/s del fondo), orden de dibujado y desplazamiento vertical en pantalla.
   extraLayers?: ExtraLayer[]
@@ -44,6 +49,8 @@ export interface Alternate {
   texture: string
   url: string
   y: number
+  // Px de pantalla que se mete la imagen siguiente por debajo de esta.
+  overlap?: number
 }
 
 export interface ExtraLayer {
@@ -54,6 +61,8 @@ export interface ExtraLayer {
   y: number
   // Opacidad (0 a 1): bajarla mezcla la capa con el cielo y da la bruma de lejania sin dibujarla.
   alpha?: number
+  // Imagenes que van antes de la de la capa en su ciclo (la muralla de entrada antes de la ciudadela).
+  intro?: Alternate[]
 }
 
 export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'ciudad-capas'
@@ -75,6 +84,8 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
   'ciudad-capas': {
     texture: 'city-layers-street',
     url: cityStreetUrl,
+    // Callejon con casas de piedra: su camino empieza 39 px (de 896) mas arriba; ajuste exacto mas 3 px.
+    y: 22,
     horizon: 170,
     footY: 345,
     birds: true,
@@ -83,6 +94,9 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
       { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
       // Taller: sus edificios apoyan unos 8 px (de 896) mas abajo que los de la primera calle.
       { texture: 'city-layers-workshop', url: cityWorkshopUrl, y: -1 },
+      // Mercado y plaza con fuente: sus casas apoyan unos 76 y 41 px (de 896) mas abajo; ajuste exacto menos 3 px para que la base entre bajo el suelo.
+      { texture: 'city-layers-market', url: cityMarketUrl, y: -34 },
+      { texture: 'city-layers-plaza', url: cityPlazaUrl, y: -17 },
     ],
     alternates: [
       // Sus edificios acaban 59 px (de 896) mas abajo que los demas: se sube para que apoyen igual. Se
@@ -93,7 +107,17 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     extraLayers: [
       // La ciudadela del reino, muy al fondo: casi quieta (a un 4% de la velocidad del suelo) y bastante
       // mezclada con el cielo para que se note lejana.
-      { texture: 'city-layers-far', url: cityFarUrl, speed: 5, depth: 0.8, y: 0, alpha: 0.6 },
+      // Antes de la ciudadela va la muralla de entrada: su base (fila 823 de 896) se sube 92 px para que apoye en la misma linea.
+      {
+        texture: 'city-layers-far',
+        url: cityFarUrl,
+        speed: 5,
+        depth: 0.8,
+        // Su base (fila 636) queda en la 312 y el suelo empieza en la 317: entre las dos se ve una franja azul de cielo.
+        y: 0,
+        alpha: 0.6,
+        intro: [{ texture: 'city-layers-wall', url: cityWallUrl, y: -92 }],
+      },
       { texture: 'city-layers-ground', url: cityGroundUrl, speed: 120, depth: 1.1, y: 42 },
     ],
   },
@@ -107,6 +131,9 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
   scene.load.image(texture, url)
   LANDSCAPES[landscape].intro?.forEach((item) => scene.load.image(item.texture, item.url))
   LANDSCAPES[landscape].alternates?.forEach((alternate) => scene.load.image(alternate.texture, alternate.url))
-  LANDSCAPES[landscape].extraLayers?.forEach((extra) => scene.load.image(extra.texture, extra.url))
+  LANDSCAPES[landscape].extraLayers?.forEach((extra) => {
+    scene.load.image(extra.texture, extra.url)
+    extra.intro?.forEach((item) => scene.load.image(item.texture, item.url))
+  })
   if (LANDSCAPES[landscape].birds) loadBirdAssets(scene)
 }

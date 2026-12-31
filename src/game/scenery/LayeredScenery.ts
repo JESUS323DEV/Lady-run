@@ -49,6 +49,8 @@ interface StripItem {
   y: number
   // Ancho en pantalla: la altura de la imagen se ajusta a HEIGHT y el ancho la sigue.
   width: number
+  // Cuanto se mete la imagen siguiente por debajo de esta (px de pantalla), para cerrar huecos.
+  overlap?: number
 }
 
 export default class LayeredScenery implements Scenery {
@@ -71,7 +73,7 @@ export default class LayeredScenery implements Scenery {
       depth: number,
       speed: number,
       place: (image: Phaser.GameObjects.Image) => Phaser.GameObjects.Image,
-      sequence?: { texture: string; y: number }[],
+      sequence?: { texture: string; y: number; overlap?: number }[],
     ): BackgroundLayer => {
       sequence?.forEach((item) => scene.textures.get(item.texture).setFilter(Phaser.Textures.FilterMode.LINEAR))
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR)
@@ -81,7 +83,7 @@ export default class LayeredScenery implements Scenery {
         const source = scene.textures.get(item.texture).getSourceImage()
         return { ...item, width: Math.round((source.width * HEIGHT) / source.height) }
       })
-      const length = items.reduce((total, item) => total + item.width, 0)
+      const length = items.reduce((total, item) => total + item.width - (item.overlap ?? 0), 0)
       return { a: make(), b: make(), speed, strip: { c: make(), items, length } }
     }
     const full = (image: Phaser.GameObjects.Image) => image.setDisplaySize(WIDTH, HEIGHT)
@@ -89,14 +91,20 @@ export default class LayeredScenery implements Scenery {
     const clouds = (image: Phaser.GameObjects.Image) => image.setScale(CLOUDS_SCALE).setY(cloudsY)
 
     const alternates = LANDSCAPES[landscape].alternates
-    const mainSequence = alternates && [...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, y: 0 }, ...alternates]
+    const mainSequence = alternates && [...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, y: LANDSCAPES[landscape].y ?? 0 }, ...alternates]
 
     this.layers = [
       layer(SKY_TEXTURE, DEPTH.SKY, SKY_SPEED, full),
       layer(CLOUDS_TEXTURE, DEPTH.CLOUDS, CLOUD_SPEED, clouds),
       layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence),
       ...(LANDSCAPES[landscape].extraLayers ?? []).map((extra) =>
-        layer(extra.texture, extra.depth, extra.speed, (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1)),
+        layer(
+          extra.texture,
+          extra.depth,
+          extra.speed,
+          (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1),
+          extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y }],
+        ),
       ),
     ]
 
@@ -152,8 +160,8 @@ export default class LayeredScenery implements Scenery {
       const position = travelled % strip.length
       let index = 0
       let start = 0
-      while (position >= start + strip.items[index].width) {
-        start += strip.items[index].width
+      while (position >= start + strip.items[index].width - (strip.items[index].overlap ?? 0)) {
+        start += strip.items[index].width - (strip.items[index].overlap ?? 0)
         index++
       }
       let x = start - position
@@ -161,7 +169,7 @@ export default class LayeredScenery implements Scenery {
         const item = strip.items[(index + k) % strip.items.length]
         if (sprite.texture.key !== item.texture) sprite.setTexture(item.texture)
         sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y)
-        x += item.width
+        x += item.width - (item.overlap ?? 0)
       })
     })
     this.climate.update(this.t, this.scroll)

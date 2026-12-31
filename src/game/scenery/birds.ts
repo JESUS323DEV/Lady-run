@@ -138,21 +138,17 @@ export function createBirds(scene: Phaser.Scene): Birds {
     birds.splice(birds.indexOf(bird), 1)
   }
 
-  const spawnSkyFlock = (): void => {
+  const spawnSkyBird = (): void => {
     const species = pick(BIRD_SPECIES_NAMES)
-    const count = species === 'gorrion' ? randomInt(2, 4) : species === 'paloma' ? randomInt(1, 3) : randomInt(1, 2)
     const direction = randomDirection()
     // Mas rapidas; las que van a la izquierda (con el fondo) un poco mas, para adelantar a las casas (120 px/s).
     const speed = random(100, 150) + (direction < 0 ? 40 : 0)
     const height = random(45, 150)
     const startX = direction === 1 ? -OFFSCREEN : SCREEN_WIDTH + OFFSCREEN
-    for (let i = 0; i < count; i++) {
-      const bird = create(species, startX - direction * i * random(22, 38), height + random(-16, 16), false)
-      bird.baseY = bird.sprite.y
-      bird.vx = direction * speed * random(0.92, 1.08)
-      bird.sprite.setFlipX(direction < 0)
-      play(bird, 'fly', randomInt(0, BIRD_ANIMATIONS.fly.frames - 1))
-    }
+    const bird = create(species, startX, height, false)
+    bird.vx = direction * speed
+    bird.sprite.setFlipX(direction < 0)
+    play(bird, 'fly', randomInt(0, BIRD_ANIMATIONS.fly.frames - 1))
   }
 
   const spawnGroundBird = (): void => {
@@ -232,7 +228,7 @@ export function createBirds(scene: Phaser.Scene): Birds {
       skyTimer -= dt * activity
       groundTimer -= dt * activity
       if (skyTimer <= 0) {
-        spawnSkyFlock()
+        spawnSkyBird()
         skyTimer = random(5, 11)
       }
       if (groundTimer <= 0) {
