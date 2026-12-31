@@ -5,6 +5,7 @@ import type { NightLiftTarget } from '../effects/index'
 import type { Scenery } from './types'
 import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
 import { createBirds, birdActivity, type Birds } from './birds'
+import { createGlows, type Glows } from './glows'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -13,6 +14,9 @@ const HEIGHT = 440
 // suelo y las nubes y el cielo, mas lejanos, mas despacio. El clima (amanecer o lluvioso) viene
 // de climate.js.
 const LANDSCAPE_SPEED = 120
+// Cuanto brillan las luces (fraguas, fogatas) a cada hora.
+const NIGHT_LEVEL: Record<TimeName, number> = { amanecer: 0.25, mediodia: 0, atardecer: 0.6, anochecer: 1 }
+const NIGHT_FADE = 1.5
 const CLOUD_SPEED = 40
 const SKY_SPEED = 12
 
@@ -64,6 +68,9 @@ export default class LayeredScenery implements Scenery {
   private speedMultiplier = 1
   private paused = false
   private readonly birds?: Birds
+  private readonly glows?: Glows
+  // Lo de noche que es (0 a 1) y hacia donde va: las luces se encienden y apagan con fundido.
+  private night = 0
   private time: TimeName = DEFAULT_TIME
   private weather: WeatherName = DEFAULT_WEATHER
 
@@ -122,6 +129,15 @@ export default class LayeredScenery implements Scenery {
       this.birds = birds
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => birds.destroy())
     }
+    const lit = [...(LANDSCAPES[landscape].intro ?? []), ...(alternates ?? [])].flatMap(({ texture, lights }) =>
+      lights ? [{ texture, spots: lights }] : [],
+    )
+    if (lit.length > 0) {
+      const glows = createGlows(scene, lit)
+      this.glows = glows
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => glows.destroy())
+    }
+    this.night = NIGHT_LEVEL[this.time]
     this.applyTime()
   }
 
@@ -148,6 +164,7 @@ export default class LayeredScenery implements Scenery {
   }
 
   private applyTime(): void {
+    this.glows?.hideAll()
     this.layers.forEach(({ a, b, speed, strip }) => {
       const travelled = this.scroll * speed
       if (!strip) {
@@ -169,14 +186,19 @@ export default class LayeredScenery implements Scenery {
         const item = strip.items[(index + k) % strip.items.length]
         if (sprite.texture.key !== item.texture) sprite.setTexture(item.texture)
         sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y)
+        this.glows?.place(item.texture, x, item.y, item.width / sprite.width)
         x += item.width - (item.overlap ?? 0)
       })
     })
+    this.glows?.setLevel(this.night)
+    this.glows?.update(this.t)
     this.climate.update(this.t, this.scroll)
   }
 
   update(delta: number): void {
     this.climate.fade(delta)
+    const goal = NIGHT_LEVEL[this.time]
+    this.night += (goal - this.night) * Math.min(1, (delta / 1000) * NIGHT_FADE)
     if (this.paused) return
     this.t += delta / 1000
     this.scroll += (delta / 1000) * this.speedMultiplier

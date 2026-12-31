@@ -12,6 +12,7 @@ import cityStreet2Url from '../assets/city/capas-nuevas/calle-2.png'
 import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
 import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
 import cityMarketUrl from '../assets/city/capas-nuevas/mercado.png'
+import type { GlowSpot } from '../scenery/glows'
 import cityPlazaUrl from '../assets/city/capas-nuevas/plaza.png'
 import cityWallUrl from '../assets/city/capas-nuevas/muralla.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
@@ -51,6 +52,8 @@ export interface Alternate {
   y: number
   // Px de pantalla que se mete la imagen siguiente por debajo de esta.
   overlap?: number
+  // Luces de la imagen (fraguas, fogatas) que brillan de noche.
+  lights?: GlowSpot[]
 }
 
 export interface ExtraLayer {
@@ -93,7 +96,19 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
       // Afueras con casitas: su camino empieza 57 px (de 896) mas abajo; se sube 3 px menos del ajuste exacto (-28).
       { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
       // Taller: sus edificios apoyan unos 8 px (de 896) mas abajo que los de la primera calle.
-      { texture: 'city-layers-workshop', url: cityWorkshopUrl, y: -1 },
+      {
+        texture: 'city-layers-workshop',
+        url: cityWorkshopUrl,
+        y: -1,
+        // La fragua (casa de piedra del centro), la puerta de esa casa, y la ventana del frontón y la puerta
+        // de la casa de la derecha.
+        lights: [
+          { x: 632, y: 655, radius: 120 },
+          { x: 505, y: 645, radius: 45 },
+          { x: 1387, y: 555, radius: 40 },
+          { x: 1398, y: 615, radius: 45 },
+        ],
+      },
       // Mercado y plaza con fuente: sus casas apoyan unos 76 y 41 px (de 896) mas abajo; ajuste exacto menos 3 px para que la base entre bajo el suelo.
       { texture: 'city-layers-market', url: cityMarketUrl, y: -34 },
       { texture: 'city-layers-plaza', url: cityPlazaUrl, y: -17 },
