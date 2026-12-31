@@ -3,7 +3,8 @@ import { SKY_TEXTURE, CLOUDS_TEXTURE, LANDSCAPES, type LandscapeName } from '../
 import { createClimate, type Climate } from './climate'
 import type { NightLiftTarget } from '../effects/index'
 import type { Scenery } from './types'
-import type { TimeName, WeatherName } from './ambiences'
+import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
+import { createBirds, birdActivity, type Birds } from './birds'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -60,6 +61,9 @@ export default class LayeredScenery implements Scenery {
   private scroll = 0
   private speedMultiplier = 1
   private paused = false
+  private readonly birds?: Birds
+  private time: TimeName = DEFAULT_TIME
+  private weather: WeatherName = DEFAULT_WEATHER
 
   constructor(scene: Phaser.Scene, landscape: LandscapeName) {
     const layer = (
@@ -105,15 +109,24 @@ export default class LayeredScenery implements Scenery {
       cloudsImages: [this.layers[1].a, this.layers[1].b],
     })
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.climate.destroy())
+    if (LANDSCAPES[landscape].birds) {
+      const birds = createBirds(scene)
+      this.birds = birds
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => birds.destroy())
+    }
     this.applyTime()
   }
 
   setTime(name: TimeName): void {
     this.climate.setTime(name)
+    this.time = name
+    this.birds?.setActivity(birdActivity(this.time, this.weather))
   }
 
   setWeather(name: WeatherName): void {
     this.climate.setWeather(name)
+    this.weather = name
+    this.birds?.setActivity(birdActivity(this.time, this.weather))
   }
 
   setSpeed(multiplier: number): void {
@@ -123,6 +136,7 @@ export default class LayeredScenery implements Scenery {
 
   setPaused(paused: boolean): void {
     this.paused = paused
+    this.birds?.setPaused(paused)
   }
 
   private applyTime(): void {
@@ -158,6 +172,7 @@ export default class LayeredScenery implements Scenery {
     if (this.paused) return
     this.t += delta / 1000
     this.scroll += (delta / 1000) * this.speedMultiplier
+    this.birds?.update(delta / 1000, (delta / 1000) * this.speedMultiplier)
     this.applyTime()
   }
 }

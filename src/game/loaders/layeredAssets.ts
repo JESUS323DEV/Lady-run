@@ -12,6 +12,7 @@ import cityStreet2Url from '../assets/city/capas-nuevas/calle-2.png'
 import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
 import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
+import { loadBirdAssets } from './birdAssets'
 import cityGroundUrl from '../assets/city/capas-nuevas/suelo.png'
 
 export const SKY_TEXTURE = 'layered-sky'
@@ -35,6 +36,8 @@ export interface Landscape {
   alternates?: Alternate[]
   // Imagenes que van antes de la principal al empezar el ciclo (la entrada a la ciudad).
   intro?: Alternate[]
+  // Si el escenario tiene aves (en el cielo y en el suelo).
+  birds?: boolean
 }
 
 export interface Alternate {
@@ -74,6 +77,7 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     url: cityStreetUrl,
     horizon: 170,
     footY: 345,
+    birds: true,
     intro: [
       // Afueras con casitas: su camino empieza 57 px (de 896) mas abajo; se sube 3 px menos del ajuste exacto (-28).
       { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
@@ -104,4 +108,5 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
   LANDSCAPES[landscape].intro?.forEach((item) => scene.load.image(item.texture, item.url))
   LANDSCAPES[landscape].alternates?.forEach((alternate) => scene.load.image(alternate.texture, alternate.url))
   LANDSCAPES[landscape].extraLayers?.forEach((extra) => scene.load.image(extra.texture, extra.url))
+  if (LANDSCAPES[landscape].birds) loadBirdAssets(scene)
 }

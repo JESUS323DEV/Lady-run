@@ -31,6 +31,14 @@ Opciones:
 
 Las imagenes de entrada deben ser PNG de 8 bits, RGB o RGBA.
 
+## Hojas de aves
+
+```
+node tools/fondos/aves.mjs <hoja.png> <carpetaSalida>
+```
+
+Corta la hoja de aves (tres especies en filas, 24 dibujos por fila: parado 4, caminar 6, despegar 4, volar 6, aterrizar 4) en una hoja de sprites por especie, con celdas iguales y el centro de masa del pajaro en el centro. Si dos dibujos salen pegados los separa. Imprime el tamano de celda y lo que hay de los pies al centro, que se copian a `src/game/loaders/birdAssets.ts`.
+
 ## Cosas a revisar a mano
 
 - La medida del camino es automatica. En la aldea medieval da la fila 802 (el camino llano) y
