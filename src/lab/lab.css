@@ -1,5 +1,5 @@
-/* Interfaz del laboratorio. Movil vertical primero: previsualizacion fija arriba, reproduccion y
-   pestañas debajo, y el panel de la seccion con desplazamiento propio. En horizontal (movil
+/* Interfaz del laboratorio. Movil vertical primero: reproduccion arriba, previsualizacion en el
+   centro, y debajo las pestañas y el panel de la seccion con desplazamiento propio. En horizontal (movil
    apaisado, tablet, escritorio) la previsualizacion ocupa la izquierda y los controles la derecha.
    Todas las clases empiezan por `lab-` para no afectar a nada fuera del laboratorio. */
 
@@ -28,6 +28,23 @@
 
 .lab-title {
   display: none;
+}
+
+/* En vertical el orden es: ajustes de reproduccion, animacion, pestañas y panel. */
+.lab-playback {
+  grid-row: 1;
+}
+
+.lab-preview {
+  grid-row: 2;
+}
+
+.lab-nav {
+  grid-row: 3;
+}
+
+.lab-panel {
+  grid-row: 4;
 }
 
 /* Previsualizacion: mantiene la proporcion del lienzo de Phaser (860x440). */
@@ -161,13 +178,14 @@
 
 .lab-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
 }
 
 .lab-choice {
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 1.05rem;
   border: 1px solid var(--lab-border);
   border-radius: 0.6rem;
   background: var(--lab-surface);
@@ -228,15 +246,15 @@
 /* Catalogo de obstaculos: tarjetas con miniatura y nombre. */
 .lab-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
 }
 
 .lab-card {
   display: grid;
   justify-items: center;
   gap: 0.35rem;
-  padding: 0.6rem 0.4rem;
+  padding: 0.9rem 0.6rem;
   border: 1px solid var(--lab-border);
   border-radius: 0.6rem;
   background: var(--lab-surface);
@@ -252,14 +270,14 @@
 }
 
 .lab-card-thumb {
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 6rem;
+  height: 6rem;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
 .lab-card-name {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   text-align: center;
 }
 
@@ -317,4 +335,37 @@
   .lab-title {
     display: none;
   }
+}
+
+/* Boton de pantalla completa sobre la animacion. */
+.lab-preview {
+  position: relative;
+}
+
+.lab-fullscreen-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  opacity: 0.85;
+}
+
+/* Modo inmersivo: solo el juego, a toda la pantalla, sin titulo, ajustes ni pestañas. */
+.lab-immersive {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.lab-immersive .lab-title,
+.lab-immersive .lab-playback,
+.lab-immersive .lab-nav,
+.lab-immersive .lab-panel {
+  display: none;
+}
+
+.lab-immersive .lab-preview {
+  grid-column: 1;
+  grid-row: 1;
+  aspect-ratio: auto;
 }

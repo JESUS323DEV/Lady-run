@@ -38,6 +38,16 @@ interface BackgroundLayer {
   a: Phaser.GameObjects.Image
   b: Phaser.GameObjects.Image
   speed: number
+  // Si la capa alterna varias imagenes (de ancho distinto) una tras otra en bucle: la tercera
+  // imagen de la pareja (en pantalla pueden verse hasta tres) y la lista con el ancho ya calculado.
+  strip?: { c: Phaser.GameObjects.Image; items: StripItem[]; length: number }
+}
+
+interface StripItem {
+  texture: string
+  y: number
+  // Ancho en pantalla: la altura de la imagen se ajusta a HEIGHT y el ancho la sigue.
+  width: number
 }
 
 export default class LayeredScenery implements Scenery {
@@ -57,19 +67,33 @@ export default class LayeredScenery implements Scenery {
       depth: number,
       speed: number,
       place: (image: Phaser.GameObjects.Image) => Phaser.GameObjects.Image,
+      sequence?: { texture: string; y: number }[],
     ): BackgroundLayer => {
+      sequence?.forEach((item) => scene.textures.get(item.texture).setFilter(Phaser.Textures.FilterMode.LINEAR))
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR)
       const make = () => place(scene.add.image(0, 0, key).setOrigin(0).setDepth(depth))
-      return { a: make(), b: make(), speed }
+      if (!sequence) return { a: make(), b: make(), speed }
+      const items = sequence.map((item) => {
+        const source = scene.textures.get(item.texture).getSourceImage()
+        return { ...item, width: Math.round((source.width * HEIGHT) / source.height) }
+      })
+      const length = items.reduce((total, item) => total + item.width, 0)
+      return { a: make(), b: make(), speed, strip: { c: make(), items, length } }
     }
     const full = (image: Phaser.GameObjects.Image) => image.setDisplaySize(WIDTH, HEIGHT)
     const cloudsY = LANDSCAPES[landscape].horizon - CLOUDS_GAP - CLOUDS_BAND_BOTTOM
     const clouds = (image: Phaser.GameObjects.Image) => image.setScale(CLOUDS_SCALE).setY(cloudsY)
 
+    const alternates = LANDSCAPES[landscape].alternates
+    const mainSequence = alternates && [{ texture: LANDSCAPES[landscape].texture, y: 0 }, ...alternates]
+
     this.layers = [
       layer(SKY_TEXTURE, DEPTH.SKY, SKY_SPEED, full),
       layer(CLOUDS_TEXTURE, DEPTH.CLOUDS, CLOUD_SPEED, clouds),
-      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full),
+      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence),
+      ...(LANDSCAPES[landscape].extraLayers ?? []).map((extra) =>
+        layer(extra.texture, extra.depth, extra.speed, (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1)),
+      ),
     ]
 
     this.climate = createClimate(scene, {
@@ -102,10 +126,29 @@ export default class LayeredScenery implements Scenery {
   }
 
   private applyTime(): void {
-    this.layers.forEach(({ a, b, speed }) => {
-      const offset = (this.scroll * speed) % WIDTH
-      a.x = -offset
-      b.x = WIDTH - offset
+    this.layers.forEach(({ a, b, speed, strip }) => {
+      const travelled = this.scroll * speed
+      if (!strip) {
+        const offset = travelled % WIDTH
+        a.x = -offset
+        b.x = WIDTH - offset
+        return
+      }
+      // Las imagenes van una tras otra y el ciclo vuelve a empezar al acabar la lista.
+      const position = travelled % strip.length
+      let index = 0
+      let start = 0
+      while (position >= start + strip.items[index].width) {
+        start += strip.items[index].width
+        index++
+      }
+      let x = start - position
+      ;[a, b, strip.c].forEach((sprite, k) => {
+        const item = strip.items[(index + k) % strip.items.length]
+        if (sprite.texture.key !== item.texture) sprite.setTexture(item.texture)
+        sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y)
+        x += item.width
+      })
     })
     this.climate.update(this.t, this.scroll)
   }
