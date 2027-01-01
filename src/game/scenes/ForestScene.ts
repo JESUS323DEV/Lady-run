@@ -11,7 +11,7 @@ import { createObstacleRunner, type ObstacleRunner } from '../obstacles/Obstacle
 import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleSettings } from '../obstacles/types'
 import { createRunGame, type RunGame } from '../run/RunGame'
-import { PRESS_DEBOUNCE_MS } from '../run/config'
+import { PRESS_DEBOUNCE_MS, type RunMode } from '../run/config'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
 const LADY_SCALE = 0.5
@@ -127,17 +127,29 @@ export default class ForestScene extends Phaser.Scene {
     let lastPress = -Infinity
     const press = () => {
       const now = this.time.now
-      if (now - lastPress < PRESS_DEBOUNCE_MS) return
+      // Tapear es machacar: el filtro de toques dobles solo vale para saltar.
+      if (!run.tapping && now - lastPress < PRESS_DEBOUNCE_MS) return
       lastPress = now
       run.press()
     }
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, press)
+    // Los botones de pantalla (salto y satelites) tienen su propio manejador: aqui solo cuenta un toque en
+    // un hueco libre, que salta (o reintenta). Permite pulsar dos botones a la vez en el movil.
+    this.input.addPointer(2)
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length === 0) press()
+    })
     // Mantener la tecla pulsada repite el evento: solo cuenta la primera pulsacion.
     const onKey = (event: KeyboardEvent) => {
       if (!event.repeat) press()
     }
     this.input.keyboard?.on('keydown-SPACE', onKey)
     this.input.keyboard?.on('keydown-UP', onKey)
+    // Boton de accion en el teclado: golpe (fase 1) o hueso (fase del jefe). W como en el original, y X.
+    const onFire = (event: KeyboardEvent) => {
+      if (!event.repeat) run.fire()
+    }
+    this.input.keyboard?.on('keydown-W', onFire)
+    this.input.keyboard?.on('keydown-X', onFire)
 
     this.cameras.main.fadeIn(700)
 
@@ -226,11 +238,11 @@ export default class ForestScene extends Phaser.Scene {
     this.stage?.scenery.setWeather(name)
   }
 
-  private readonly handleRunStart = () => {
+  private readonly handleRunStart = (mode: RunMode) => {
     const stage = this.stage
     if (!stage) return
     stage.obstacles.setSuspended(true)
-    stage.run.start()
+    stage.run.start(mode)
   }
 
   private readonly handleRunStop = () => {

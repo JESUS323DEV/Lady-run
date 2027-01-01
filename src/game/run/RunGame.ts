@@ -3,6 +3,7 @@ import { LADY_RUN_ANIM } from '../animations/ladyAnimations'
 import { LADY_JUMP_FRAME } from '../loaders/ladyAssets'
 import { createObstacleSprite } from '../obstacles/obstacleSprite'
 import { obstacleIdsFor, type ObstacleId } from '../obstacles/registry'
+import type { ObstacleCategory } from '../obstacles/types'
 import type { SceneryCategory } from '../scenery/types'
 import {
   AERIAL_HEIGHT,
@@ -12,7 +13,6 @@ import {
   JUMP_SINGLE,
   LADY_HIT,
   MAX_LIVES,
-  OBSTACLE_HIT,
   OBSTACLE_SCALE,
   PAIR_GAP_PX,
   PX_PER_METER,
@@ -22,17 +22,33 @@ import {
   SPAWN_GAP_MAX_PX,
   SPAWN_GAP_MIN_PX,
   WORLD_SPEED_FACTOR,
+  LEAD_LOOKAHEAD_MS,
+  ENERGY_NORMAL,
+  ENERGY_PERFECT,
+  ENERGY_PERFECT_PAIR,
+  PERFECT_LEAD_MAX_MS,
+  PHASE1_DISTANCE_M,
+  type RunMode,
 } from './config'
+import { obstacleBox, overlaps } from './boxes'
+import { createCombat, type Combat } from './combat'
+import { createPhaseOne, type PhaseOne } from './phaseOne'
+import { HUD_DEPTH, HUD_STYLE } from './hud'
 import { createSpawner, speedAt, tierAt } from './spawner'
+import { createTouchControls, type ActionView, type TouchControls } from './touchControls'
 
 export interface RunGame {
-  start(): void
+  start(mode?: RunMode): void
   stop(): void
-  // Toque o tecla: salta, o reintenta si la partida termino.
+  // Toque o tecla: salta (o tapea, en la fase 1 durante el tapeo), o reintenta si la partida termino.
   press(): void
+  // Boton satelite de accion: golpea (fase 1, durante el tapeo) o lanza un hueso (fase del jefe).
+  fire(): void
   update(delta: number): void
   setPaused(paused: boolean): void
   readonly over: boolean
+  // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
+  readonly tapping: boolean
 }
 
 interface RunOptions {
@@ -51,21 +67,21 @@ interface RunOptions {
 interface Obstacle {
   sprite: Phaser.GameObjects.Sprite
   hit: boolean
+  aerial: boolean
+  // Ya paso a Lady sin tocarla (para dar energia una sola vez).
+  passed: boolean
+  // Ms que faltaban para el choque cuando Lady salto para esquivarlo (null si no salto por el).
+  lead: number | null
+  // Salto que lo esquiva y cuantos obstaculos esquiva ese mismo salto (una pareja cuenta como una sola esquiva).
+  group: number | null
+  groupSize: number
 }
 
-const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: 'system-ui, sans-serif',
-  fontSize: '22px',
-  color: '#ffffff',
-  stroke: '#000000',
-  strokeThickness: 4,
-}
-
-const HUD_DEPTH = 40
-
-// Prototipo grafico del Modo Libre: Lady salta (con doble salto), los obstaculos del catalogo cruzan
+// Prototipo grafico del Modo Libre (y de las fases del Historia): Lady salta (con doble salto), los obstaculos del catalogo cruzan
 // la pista con el patron del original, los golpes quitan vidas y al perder se puede reintentar. No
-// incluye monedas, recompensas, dificultades, jefes ni CPU.
+// incluye monedas, recompensas ni dificultades. Modo 'fase1': recorrido de obstaculos con energia
+// (esquives perfectos y normales) y el jefe que aparece para tapearlo. Modo 'jefe': el enemigo lanza los
+// obstaculos y se le ataca con huesos (prueba de la fase del jefe).
 export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame {
   const { lady, ladyX, groundY, depth, habitat } = options
   const width = scene.scale.width
@@ -90,6 +106,13 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   let obstacles: Obstacle[] = []
   let hud: { stats: Phaser.GameObjects.Text; lives: Phaser.GameObjects.Text } | null = null
   let overlay: Phaser.GameObjects.GameObject[] = []
+  let mode: RunMode = 'libre'
+  let combat: Combat | null = null
+  let phaseOne: PhaseOne | null = null
+  // El mundo esta parado por el tapeo (no por perder).
+  let frozenByPhase = false
+  let jumpSeq = 0
+  let controls: TouchControls | null = null
 
   const clearObstacles = () => {
     obstacles.forEach((o) => o.sprite.destroy())
@@ -114,22 +137,25 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     return pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null
   }
 
+  // Crea un obstaculo. Sin x sale por el borde derecho (i es su puesto en la pareja); con x sale de ese punto.
+  const addObstacle = (category: ObstacleCategory, i: number, x?: number) => {
+    const id = pickId(category)
+    if (!id) return
+    const sprite = createObstacleSprite(scene, id, {
+      x: 0,
+      groundY,
+      height: category === 'aereo' ? AERIAL_HEIGHT : 0,
+      scale: OBSTACLE_SCALE,
+      animationSpeed: 1,
+      depth,
+    })
+    sprite.setX(x ?? width + sprite.displayWidth / 2 + i * PAIR_GAP_PX)
+    obstacles.push({ sprite, hit: false, aerial: category === 'aereo', passed: false, lead: null, group: null, groupSize: 1 })
+  }
+
   const spawn = (tier: number) => {
     const group = spawner.next(tier)
-    for (let i = 0; i < group.count; i++) {
-      const id = pickId(group.category)
-      if (!id) continue
-      const sprite = createObstacleSprite(scene, id, {
-        x: 0,
-        groundY,
-        height: group.category === 'aereo' ? AERIAL_HEIGHT : 0,
-        scale: OBSTACLE_SCALE,
-        animationSpeed: 1,
-        depth,
-      })
-      sprite.setX(width + sprite.displayWidth / 2 + i * PAIR_GAP_PX)
-      obstacles.push({ sprite, hit: false })
-    }
+    for (let i = 0; i < group.count; i++) addObstacle(group.category, i)
   }
 
   // Cajas rectangulares (izquierda, derecha, arriba, abajo) en coordenadas de pantalla.
@@ -140,49 +166,55 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     bottom: groundY - height,
   })
 
-  const obstacleBox = (sprite: Phaser.GameObjects.Sprite) => ({
-    left: sprite.x - (sprite.displayWidth * OBSTACLE_HIT.width) / 2,
-    right: sprite.x + (sprite.displayWidth * OBSTACLE_HIT.width) / 2,
-    top: sprite.y - sprite.displayHeight * OBSTACLE_HIT.height,
-    bottom: sprite.y,
-  })
-
-  const showOver = () => {
+  const showOver = (titleText: string, hintText: string) => {
     const w = scene.scale.width
     const h = scene.scale.height
     const shade = scene.add.rectangle(0, 0, w, h, 0x000000, 0.55).setOrigin(0).setScrollFactor(0).setDepth(HUD_DEPTH)
     const title = scene.add
-      .text(w / 2, h / 2 - 24, 'Perdiste', { ...HUD_STYLE, fontSize: '44px' })
+      .text(w / 2, h / 2 - 24, titleText, { ...HUD_STYLE, fontSize: '44px' })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(HUD_DEPTH + 1)
     const hint = scene.add
-      .text(w / 2, h / 2 + 24, 'Toca para reintentar', HUD_STYLE)
+      .text(w / 2, h / 2 + 24, hintText, HUD_STYLE)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(HUD_DEPTH + 1)
     overlay = [shade, title, hint]
   }
 
-  const gameOver = () => {
+  // Lo que muestra el satelite de accion segun el modo.
+  const actionView = (): ActionView | null => {
+    if (phaseOne) return { label: 'Golpe', count: String(phaseOne.energy), enabled: phaseOne.canTap && phaseOne.energy > 0 }
+    if (combat) return { label: 'Hueso', count: String(combat.charges), enabled: combat.charges > 0 }
+    return null
+  }
+
+  const finish = (titleText: string) => {
     over = true
     sinceOver = 0
     lady.setAlpha(1)
     options.freezeWorld(true)
-    showOver()
+    showOver(titleText, 'Toca para reintentar')
   }
+
+  const gameOver = () => finish('Perdiste')
 
   const updateHud = () => {
     if (!hud) return
     const score = Math.floor(scoreTime * POINTS_PER_SECOND)
     const meters = Math.floor(distance / PX_PER_METER)
-    hud.stats.setText(`Puntos ${score}   Metros ${meters}`)
+    const goal = mode === 'fase1' ? `/${PHASE1_DISTANCE_M}` : ''
+    hud.stats.setText(`Puntos ${score}   Metros ${meters}${goal}`)
     hud.lives.setText(`Vidas ${lives}`)
   }
 
   const reset = () => {
     clearObstacles()
     clearOverlay()
+    combat?.reset()
+    phaseOne?.reset()
+    frozenByPhase = false
     elapsed = 0
     sinceOver = 0
     distance = 0
@@ -200,6 +232,22 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
 
   const jump = () => {
     if (grounded) {
+      // Fase 1: anota cuanto faltaba para el choque con lo que este salto esquiva, para puntuarlo al pasar.
+      if (phaseOne) {
+        const box = ladyBox()
+        const speed = speedAt(elapsed)
+        const ahead = obstacles
+          .filter((o) => !o.aerial && !o.hit && !o.passed && o.lead === null)
+          .map((o) => ({ o, t: ((obstacleBox(o.sprite).left - box.right) / speed) * 1000 }))
+          .filter(({ t }) => t >= 0 && t <= LEAD_LOOKAHEAD_MS)
+        const first = Math.min(...ahead.map(({ t }) => t))
+        jumpSeq += 1
+        ahead.forEach(({ o }) => {
+          o.lead = first
+          o.group = jumpSeq
+          o.groupSize = ahead.length
+        })
+      }
       grounded = false
       doubleUsed = false
       velocity = JUMP_SINGLE
@@ -211,8 +259,38 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     }
   }
 
-  return {
-    start() {
+  const api: RunGame = {
+    start(newMode = 'libre') {
+      combat?.destroy()
+      combat = null
+      phaseOne?.destroy()
+      phaseOne = null
+      mode = newMode
+      if (mode === 'fase1') {
+        phaseOne = createPhaseOne(scene, {
+          groundY,
+          depth: depth - 0.1,
+          throwObstacle: (x) => addObstacle('terrestre', 0, x),
+          onComplete: () => finish('Fase 1 superada') })
+      }
+      if (mode === 'jefe') {
+        combat = createCombat(scene, {
+          ladyX,
+          groundY,
+          depth: depth - 0.1,
+          ladyHeight: () => height,
+          obstacles: () => obstacles,
+          throwObstacle: (x, category) => addObstacle(category, 0, x),
+          destroyObstacle: (target) => {
+            obstacles = obstacles.filter((o) => o !== target)
+            target.sprite.destroy()
+          },
+          onDefeated: () => finish('Fase 1 superada'),
+        })
+      }
+      if (!controls) {
+        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire() })
+      }
       if (!active) {
         hud = {
           stats: scene.add.text(16, 12, '', HUD_STYLE).setScrollFactor(0).setDepth(HUD_DEPTH),
@@ -227,6 +305,12 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       active = false
       clearObstacles()
       clearOverlay()
+      combat?.destroy()
+      combat = null
+      phaseOne?.destroy()
+      phaseOne = null
+      controls?.destroy()
+      controls = null
       hud?.stats.destroy()
       hud?.lives.destroy()
       hud = null
@@ -242,7 +326,18 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         if (sinceOver >= RETRY_DELAY_MS) reset()
         return
       }
+      if (phaseOne) {
+        // Fase 1: durante el tapeo cada toque golpea; mientras el jefe entra o se va no se hace nada.
+        if (phaseOne.tapping) phaseOne.tap()
+        else if (!phaseOne.frozen) jump()
+        return
+      }
       jump()
+    },
+    fire() {
+      if (!active || over || paused) return
+      if (phaseOne) phaseOne.tap()
+      else combat?.fire()
     },
     setPaused(value) {
       paused = value
@@ -250,8 +345,12 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     get over() {
       return over
     },
+    get tapping() {
+      return phaseOne?.tapping ?? false
+    },
     update(delta) {
       if (!active) return
+      controls?.refresh(actionView())
       if (over) {
         sinceOver += delta
         return
@@ -260,6 +359,24 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       // Un tirón (cambio de pestaña) no debe teletransportar nada.
       const ms = Math.min(delta, 50)
       const dt = ms / 1000
+
+      if (phaseOne) {
+        // Buen momento para que entre el jefe: Lady en el suelo y sin obstaculos encima ni muy cerca delante.
+        const box = ladyBox()
+        const clear =
+          grounded &&
+          !obstacles.some((o) => {
+            const b = obstacleBox(o.sprite)
+            return b.right > box.left - 40 && b.left < box.right + 320
+          })
+        phaseOne.update(ms, clear)
+        if (over) return
+        if (phaseOne.frozen !== frozenByPhase) {
+          frozenByPhase = phaseOne.frozen
+          options.freezeWorld(frozenByPhase)
+        }
+        if (phaseOne.frozen) return
+      }
       elapsed += ms
 
       const speed = speedAt(elapsed)
@@ -269,6 +386,10 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       }
       distance += speed * dt
       scoreTime += dt
+      if (mode === 'fase1' && distance / PX_PER_METER >= PHASE1_DISTANCE_M) {
+        finish('Fase 1 superada')
+        return
+      }
 
       if (!grounded) {
         velocity -= GRAVITY * dt
@@ -278,7 +399,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       }
 
       spawnTimer -= ms
-      if (spawnTimer <= 0) {
+      if (mode !== 'jefe' && spawnTimer <= 0) {
         spawnTimer = ((SPAWN_GAP_MIN_PX + Math.random() * (SPAWN_GAP_MAX_PX - SPAWN_GAP_MIN_PX)) / speed) * 1000
         spawn(tierAt(elapsed))
       }
@@ -286,12 +407,35 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       const invulnerable = elapsed < invulnUntil
       lady.setAlpha(invulnerable && Math.floor(elapsed / 100) % 2 === 0 ? 0.4 : 1)
 
+      // En la fase del jefe, el enemigo lanza los obstaculos y los huesos se mueven antes de comprobar los choques.
+      combat?.update(ms)
+      if (over) return
+
       const box = ladyBox()
       obstacles.forEach((o) => {
         o.sprite.x -= speed * dt
-        if (o.hit || elapsed < invulnUntil) return
         const b = obstacleBox(o.sprite)
-        if (box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top) {
+        // Fase 1: pasar sin tocar da energia, mas si el salto fue justo antes del choque (perfecto). Los aereos
+        // no dan nada: se esquivan sin hacer nada, y la energia premia el salto.
+        if (phaseOne && !o.hit && !o.passed && b.right < box.left) {
+          o.passed = true
+          if (!o.aerial && elapsed >= invulnUntil) {
+            const y = groundY - height - 100
+            if (o.group === null) {
+              phaseOne.addEnergy('normal', ENERGY_NORMAL, ladyX, y)
+            } else {
+              // Un salto, una recompensa: se da cuando han pasado todos los que esquiva y ninguno golpeo.
+              const members = obstacles.filter((m) => m.group === o.group)
+              if (members.every((m) => m.passed && !m.hit)) {
+                const perfect = o.lead !== null && o.lead <= PERFECT_LEAD_MAX_MS
+                const amount = perfect ? (o.groupSize >= 2 ? ENERGY_PERFECT_PAIR : ENERGY_PERFECT) : ENERGY_NORMAL
+                phaseOne.addEnergy(perfect ? 'perfecto' : 'normal', amount, ladyX, y)
+              }
+            }
+          }
+        }
+        if (o.hit || elapsed < invulnUntil) return
+        if (overlaps(box, b)) {
           o.hit = true
           lives -= 1
           invulnUntil = elapsed + HIT_INVULN_MS
@@ -307,4 +451,5 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       if (lives <= 0) gameOver()
     },
   }
+  return api
 }

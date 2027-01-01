@@ -25,7 +25,7 @@ const RAY_HEIGHT = 1024
 
 type CanvasDraw = (ctx: CanvasRenderingContext2D, width: number, height: number) => void
 
-function canvasTexture(scene: Phaser.Scene, key: string, width: number, height: number, draw: CanvasDraw): string {
+export function canvasTexture(scene: Phaser.Scene, key: string, width: number, height: number, draw: CanvasDraw): string {
   if (scene.textures.exists(key)) return key
   const tex = scene.textures.createCanvas(key, width, height)
   // Phaser devuelve null si la clave ya existe; aqui se comprueba antes, asi que solo falla un estado inesperado.

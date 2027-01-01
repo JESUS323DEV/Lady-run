@@ -3,6 +3,7 @@ import type { SceneryName } from './scenery/sceneries'
 import type { TimeName, WeatherName } from './scenery/ambiences'
 import type { ObstacleId } from './obstacles/registry'
 import type { ObstacleSettings } from './obstacles/types'
+import type { RunMode } from './run/config'
 
 // Eventos que usan los controles de prueba (React) para hablar con la escena (Phaser).
 export interface LadyEventNames {
@@ -42,7 +43,7 @@ export interface LadyEventArgs {
   'lady:scenery': [scenery: SceneryName]
   'lady:obstacle': [obstacle: ObstacleId]
   'lady:obstacle-settings': [settings: ObstacleSettings]
-  'lady:run-start': []
+  'lady:run-start': [mode: RunMode]
   'lady:run-stop': []
 }
 

@@ -20,6 +20,7 @@ import {
   type ObstacleId,
 } from '../game/obstacles/registry'
 import type { ObstacleCategory, ObstacleSettings } from '../game/obstacles/types'
+import type { RunMode } from '../game/run/config'
 
 // Los nombres de la biblioteca que usa la interfaz: el resto de archivos de lab/ los toman de aqui.
 export type { SceneryName, SceneryCategory, TimeName, WeatherName }
@@ -50,7 +51,7 @@ export interface Lab {
   changeObstacleSetting(key: keyof ObstacleSettings, value: number): void
   // Partida del prototipo de Modo Libre en curso.
   running: boolean
-  startRun(): void
+  startRun(mode: RunMode): void
   stopRun(): void
   play(): void
   pause(): void
@@ -145,11 +146,11 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   }, [running])
 
   // Empezar parte siempre de la reproduccion activa, para que la partida no arranque en pausa.
-  const startRun = useCallback(() => {
+  const startRun = useCallback((mode: RunMode) => {
     setPlaying(true)
     setRunning(true)
     emit(LADY_EVENTS.PLAY)
-    emit(LADY_EVENTS.RUN_START)
+    emit(LADY_EVENTS.RUN_START, mode)
   }, [emit])
 
   const stopRun = useCallback(() => {
