@@ -7,7 +7,7 @@ import { mod } from '../effects/utils'
 const FEET_ORIGIN_Y = 511 / 724
 // Alto del dibujo en la hoja ~290 px; a 0.12 mide ~35 px en el juego.
 const SCALE = 0.12
-const FIGURE_HEIGHT = 290 * SCALE
+const FIGURE_SOURCE_HEIGHT = 290
 const FRAME_RATE = 7
 const WALK_FRAMES = 6
 const SCREEN_WIDTH = 860
@@ -45,6 +45,8 @@ export interface CityVillagers {
 interface VillagersOptions {
   worldSpeed: number
   depth: number
+  // Escala del dibujo (0.12 por defecto, unos 35 px de alto).
+  scale?: number
   // Cuanto se baja o se sube la fila de los pies en esa x de pantalla (el suelo cambia entre barrios).
   feetOffset?: (x: number) => number
   // Si en esa x de pantalla hay sitio para ellos (en algun barrio no lo hay y se ocultan).
@@ -53,7 +55,7 @@ interface VillagersOptions {
 
 // Devuelve { update(t, scroll), setPaused, destroy }. `t` es el reloj ambiental del escenario (su paso) y
 // `scroll` el del mundo (lo que pasa bajo sus pies); `worldSpeed` es la velocidad base del fondo (px/s).
-export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth, feetOffset, allowedAt }: VillagersOptions): CityVillagers {
+export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth, scale = SCALE, feetOffset, allowedAt }: VillagersOptions): CityVillagers {
   Object.values(VILLAGER_SHEETS).forEach((sheet) => {
     scene.textures.get(sheet).setFilter(Phaser.Textures.FilterMode.LINEAR)
     if (!scene.anims.exists(animationKey(sheet))) {
@@ -70,7 +72,7 @@ export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth, fe
     const sprite = scene.add
       .sprite(config.x, config.feetY, config.sheet)
       .setOrigin(0.5, FEET_ORIGIN_Y)
-      .setScale(SCALE)
+      .setScale(scale)
       .setFlipX(config.direction < 0)
       .setDepth(depth)
     sprite.play({ key: animationKey(config.sheet), startFrame: index * 2 })
@@ -81,7 +83,7 @@ export function createCityVillagers(scene: Phaser.Scene, { worldSpeed, depth, fe
   // otro lado al salir, con margen para que no se vea el salto.
   const period = SCREEN_WIDTH + MARGIN * 2
   return {
-    liftTargets: items.map(({ sprite }) => ({ sprite, height: FIGURE_HEIGHT })),
+    liftTargets: items.map(({ sprite }) => ({ sprite, height: FIGURE_SOURCE_HEIGHT * scale })),
     update(t, scroll) {
       items.forEach(({ sprite, config }) => {
         // Su paso va a ritmo normal (t); el mundo que pasa bajo sus pies, con la velocidad del suelo (scroll).

@@ -44,6 +44,11 @@ export function loadCityAssets(scene: Phaser.Scene): void {
   CITY_DISTRICTS.forEach(({ key, url }) => scene.load.image(key, url))
   scene.load.image(CITY_LIGHTS, lightsUrl)
   scene.load.image(CITY_LANTERNS_LAYER, lanternsUrl)
+  loadVillagerAssets(scene)
+}
+
+// Hojas de los tres aldeanos (las usa tambien el escenario de ciudad por capas).
+export function loadVillagerAssets(scene: Phaser.Scene): void {
   scene.load.spritesheet(VILLAGER_SHEETS.red, redVillagerUrl, {
     frameWidth: VILLAGER_FRAME.width, frameHeight: VILLAGER_FRAME.height,
   })

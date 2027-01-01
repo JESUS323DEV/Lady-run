@@ -12,6 +12,7 @@ import cityStreet2Url from '../assets/city/capas-nuevas/calle-2.png'
 import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
 import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
 import cityMarketUrl from '../assets/city/capas-nuevas/mercado.png'
+import { loadVillagerAssets } from './cityAssets'
 import type { GlowSpot } from '../scenery/glows'
 import cityPlazaUrl from '../assets/city/capas-nuevas/plaza.png'
 import cityWallUrl from '../assets/city/capas-nuevas/muralla.png'
@@ -44,6 +45,8 @@ export interface Landscape {
   intro?: Alternate[]
   // Si el escenario tiene aves (en el cielo y en el suelo).
   birds?: boolean
+  // Si el escenario tiene aldeanos caminando por el camino.
+  villagers?: boolean
 }
 
 export interface Alternate {
@@ -92,6 +95,7 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     horizon: 170,
     footY: 345,
     birds: true,
+    villagers: true,
     intro: [
       // Afueras con casitas: su camino empieza 57 px (de 896) mas abajo; se sube 3 px menos del ajuste exacto (-28).
       { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
@@ -120,17 +124,17 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
       { texture: 'city-layers-street-2', url: cityStreet2Url, y: -26 },
     ],
     extraLayers: [
-      // La ciudadela del reino, muy al fondo: casi quieta (a un 4% de la velocidad del suelo) y bastante
+      // La ciudadela del reino, muy al fondo: lenta (a un sexto de la velocidad del suelo) y bastante
       // mezclada con el cielo para que se note lejana.
       // Antes de la ciudadela va la muralla de entrada: su base (fila 823 de 896) se sube 92 px para que apoye en la misma linea.
       {
         texture: 'city-layers-far',
         url: cityFarUrl,
-        speed: 5,
+        speed: 20,
         depth: 0.8,
         // Su base (fila 636) queda en la 312 y el suelo empieza en la 317: entre las dos se ve una franja azul de cielo.
         y: 0,
-        alpha: 0.6,
+        alpha: 0.45,
         intro: [{ texture: 'city-layers-wall', url: cityWallUrl, y: -92 }],
       },
       { texture: 'city-layers-ground', url: cityGroundUrl, speed: 120, depth: 1.1, y: 42 },
@@ -151,4 +155,5 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
     extra.intro?.forEach((item) => scene.load.image(item.texture, item.url))
   })
   if (LANDSCAPES[landscape].birds) loadBirdAssets(scene)
+  if (LANDSCAPES[landscape].villagers) loadVillagerAssets(scene)
 }

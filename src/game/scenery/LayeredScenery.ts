@@ -6,6 +6,7 @@ import type { Scenery } from './types'
 import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
 import { createBirds, birdActivity, type Birds } from './birds'
 import { createGlows, type Glows } from './glows'
+import { createCityVillagers, type CityVillagers } from './cityVillagers'
 
 const WIDTH = 860
 const HEIGHT = 440
@@ -17,6 +18,12 @@ const LANDSCAPE_SPEED = 120
 // Cuanto brillan las luces (fraguas, fogatas) a cada hora.
 const NIGHT_LEVEL: Record<TimeName, number> = { amanecer: 0.25, mediodia: 0, atardecer: 0.6, anochecer: 1 }
 const NIGHT_FADE = 1.5
+// Los aldeanos van sobre el suelo (1.1) y por detras de las aves del suelo (1.2) y de Lady.
+const VILLAGERS_DEPTH = 1.15
+// 0.16 son unos 46 px de alto (en la ciudad antigua, 0.12 y unos 35 px).
+const VILLAGERS_SCALE = 0.16
+// Se suben 12 px respecto a la fila de pies de la ciudad antigua (negativo es hacia arriba).
+const VILLAGERS_FEET_OFFSET = -12
 const CLOUD_SPEED = 40
 const SKY_SPEED = 12
 
@@ -60,8 +67,8 @@ interface StripItem {
 export default class LayeredScenery implements Scenery {
   private readonly layers: BackgroundLayer[]
   readonly climate: Climate
-  // Este escenario no aporta personajes propios que aclarar de noche.
-  readonly liftTargets: readonly NightLiftTarget[] = []
+  // Los aldeanos (si hay) se aclaran de noche igual que en la ciudad.
+  readonly liftTargets: readonly NightLiftTarget[]
   // Reloj ambiental (a ritmo normal: lluvia, humo) y reloj del mundo (con la velocidad del suelo).
   private t = 0
   private scroll = 0
@@ -69,6 +76,7 @@ export default class LayeredScenery implements Scenery {
   private paused = false
   private readonly birds?: Birds
   private readonly glows?: Glows
+  private readonly villagers?: CityVillagers
   // Lo de noche que es (0 a 1) y hacia donde va: las luces se encienden y apagan con fundido.
   private night = 0
   private time: TimeName = DEFAULT_TIME
@@ -137,6 +145,12 @@ export default class LayeredScenery implements Scenery {
       this.glows = glows
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => glows.destroy())
     }
+    if (LANDSCAPES[landscape].villagers) {
+      const villagers = createCityVillagers(scene, { worldSpeed: LANDSCAPE_SPEED, depth: VILLAGERS_DEPTH, scale: VILLAGERS_SCALE, feetOffset: () => VILLAGERS_FEET_OFFSET })
+      this.villagers = villagers
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => villagers.destroy())
+    }
+    this.liftTargets = this.villagers?.liftTargets ?? []
     this.night = NIGHT_LEVEL[this.time]
     this.applyTime()
   }
@@ -161,6 +175,7 @@ export default class LayeredScenery implements Scenery {
   setPaused(paused: boolean): void {
     this.paused = paused
     this.birds?.setPaused(paused)
+    this.villagers?.setPaused(paused)
   }
 
   private applyTime(): void {
@@ -190,6 +205,7 @@ export default class LayeredScenery implements Scenery {
         x += item.width - (item.overlap ?? 0)
       })
     })
+    this.villagers?.update(this.t, this.scroll)
     this.glows?.setLevel(this.night)
     this.glows?.update(this.t)
     this.climate.update(this.t, this.scroll)
