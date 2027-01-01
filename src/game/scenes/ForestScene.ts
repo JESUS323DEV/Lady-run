@@ -182,6 +182,7 @@ export default class ForestScene extends Phaser.Scene {
     const stage = this.stage
     if (!stage) return
     stage.scenery.update(delta)
+    stage.scenery.setLift?.(Math.max(0, this.sceneryDef.groundY - stage.lady.y))
     stage.obstacles.update(delta)
     stage.run.update(delta)
     const night = stage.scenery.climate.fx.nightDark.intensity

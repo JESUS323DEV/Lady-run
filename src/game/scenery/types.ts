@@ -13,6 +13,9 @@ export interface Scenery {
   setSpeed(multiplier: number): void
   setPaused(paused: boolean): void
   update(delta: number): void
+  // Opcional: cuantos px esta Lady por encima del suelo (al saltar). El escenario puede mover sus capas
+  // un poco en consecuencia (parallax vertical).
+  setLift?(pixels: number): void
 }
 
 // Orden de dibujado que el escenario reserva para la sombra y para Lady.

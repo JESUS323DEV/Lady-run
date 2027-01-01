@@ -13,9 +13,15 @@ import cityOutskirtsUrl from '../assets/city/capas-nuevas/afueras.png'
 import cityWorkshopUrl from '../assets/city/capas-nuevas/taller.png'
 import cityMarketUrl from '../assets/city/capas-nuevas/mercado.png'
 import { loadVillagerAssets } from './cityAssets'
-import type { GlowSpot } from '../scenery/glows'
 import cityPlazaUrl from '../assets/city/capas-nuevas/plaza.png'
 import cityWallUrl from '../assets/city/capas-nuevas/muralla.png'
+import cityOutskirtsLightsUrl from '../assets/city/capas-nuevas/afueras-luces.png'
+import cityWorkshopLightsUrl from '../assets/city/capas-nuevas/taller-luces.png'
+import cityMarketLightsUrl from '../assets/city/capas-nuevas/mercado-luces.png'
+import cityPlazaLightsUrl from '../assets/city/capas-nuevas/plaza-luces.png'
+import cityStreetLightsUrl from '../assets/city/capas-nuevas/callejon-luces.png'
+import cityWallLightsUrl from '../assets/city/capas-nuevas/muralla-luces.png'
+import cityFarLightsUrl from '../assets/city/capas-nuevas/ciudadela-luces.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
 import { loadBirdAssets } from './birdAssets'
 import cityGroundUrl from '../assets/city/capas-nuevas/suelo.png'
@@ -33,6 +39,8 @@ export interface Landscape {
   url: string
   horizon: number
   footY: number
+  // Luces de noche de la imagen principal.
+  nightLights?: NightLights
   // Desplazamiento vertical de la imagen principal (para alinear su suelo con las demas).
   y?: number
   // Capas extra de 1755x896 (la ciudad lejana por detras, el suelo por delante), cada una con su
@@ -49,14 +57,21 @@ export interface Landscape {
   villagers?: boolean
 }
 
+// Luces de noche de una imagen: solo los pixeles de luz. Los recuadros de cada luz salen de ella con
+// tools/fondos/ventanas.mjs (scenery/lightBoxes.ts).
+export interface NightLights {
+  texture: string
+  url: string
+}
+
 export interface Alternate {
   texture: string
   url: string
   y: number
   // Px de pantalla que se mete la imagen siguiente por debajo de esta.
   overlap?: number
-  // Luces de la imagen (fraguas, fogatas) que brillan de noche.
-  lights?: GlowSpot[]
+  // Imagen con solo las luces encendidas de esta imagen (ventanas, faroles), que aparece de noche.
+  nightLights?: NightLights
 }
 
 export interface ExtraLayer {
@@ -65,6 +80,10 @@ export interface ExtraLayer {
   speed: number
   depth: number
   y: number
+  // Cuanto sube o baja la capa cuando Lady salta, como fraccion de la altura del salto (mas cerca, mas).
+  lift?: number
+  // Imagen con solo las luces encendidas de la imagen de la capa, que aparece de noche.
+  nightLights?: NightLights
   // Opacidad (0 a 1): bajarla mezcla la capa con el cielo y da la bruma de lejania sin dibujarla.
   alpha?: number
   // Imagenes que van antes de la de la capa en su ciclo (la muralla de entrada antes de la ciudadela).
@@ -92,30 +111,48 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     url: cityStreetUrl,
     // Callejon con casas de piedra: su camino empieza 39 px (de 896) mas arriba; ajuste exacto mas 3 px.
     y: 22,
+    nightLights: { texture: 'city-layers-street-lights', url: cityStreetLightsUrl },
     horizon: 170,
     footY: 345,
     birds: true,
     villagers: true,
     intro: [
       // Afueras con casitas: su camino empieza 57 px (de 896) mas abajo; se sube 3 px menos del ajuste exacto (-28).
-      { texture: 'city-layers-outskirts', url: cityOutskirtsUrl, y: -25 },
+      {
+        texture: 'city-layers-outskirts',
+        url: cityOutskirtsUrl,
+        y: -25,
+        nightLights: {
+          texture: 'city-layers-outskirts-lights',
+          url: cityOutskirtsLightsUrl,
+        },
+      },
       // Taller: sus edificios apoyan unos 8 px (de 896) mas abajo que los de la primera calle.
       {
         texture: 'city-layers-workshop',
         url: cityWorkshopUrl,
         y: -1,
-        // La fragua (casa de piedra del centro), la puerta de esa casa, y la ventana del frontón y la puerta
-        // de la casa de la derecha.
-        lights: [
-          { x: 632, y: 655, radius: 120 },
-          { x: 505, y: 645, radius: 45 },
-          { x: 1387, y: 555, radius: 40 },
-          { x: 1398, y: 615, radius: 45 },
-        ],
+        nightLights: {
+          texture: 'city-layers-workshop-lights',
+          url: cityWorkshopLightsUrl,
+        },
       },
       // Mercado y plaza con fuente: sus casas apoyan unos 76 y 41 px (de 896) mas abajo; ajuste exacto menos 3 px para que la base entre bajo el suelo.
-      { texture: 'city-layers-market', url: cityMarketUrl, y: -34 },
-      { texture: 'city-layers-plaza', url: cityPlazaUrl, y: -17 },
+      {
+        texture: 'city-layers-market',
+        url: cityMarketUrl,
+        y: -34,
+        nightLights: {
+          texture: 'city-layers-market-lights',
+          url: cityMarketLightsUrl,
+        },
+      },
+      {
+        texture: 'city-layers-plaza',
+        url: cityPlazaUrl,
+        y: -17,
+        nightLights: { texture: 'city-layers-plaza-lights', url: cityPlazaLightsUrl },
+      },
     ],
     alternates: [
       // Sus edificios acaban 59 px (de 896) mas abajo que los demas: se sube para que apoyen igual. Se
@@ -132,12 +169,27 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
         url: cityFarUrl,
         speed: 20,
         depth: 0.8,
+        lift: 0.03,
+        nightLights: {
+          texture: 'city-layers-far-lights',
+          url: cityFarLightsUrl,
+        },
         // Su base (fila 636) queda en la 312 y el suelo empieza en la 317: entre las dos se ve una franja azul de cielo.
         y: 0,
         alpha: 0.45,
-        intro: [{ texture: 'city-layers-wall', url: cityWallUrl, y: -92 }],
+        intro: [
+          {
+            texture: 'city-layers-wall',
+            url: cityWallUrl,
+            y: -92,
+            nightLights: {
+              texture: 'city-layers-wall-lights',
+              url: cityWallLightsUrl,
+            },
+          },
+        ],
       },
-      { texture: 'city-layers-ground', url: cityGroundUrl, speed: 120, depth: 1.1, y: 42 },
+      { texture: 'city-layers-ground', url: cityGroundUrl, speed: 120, depth: 1.1, y: 42, lift: 0.08 },
     ],
   },
 }
@@ -148,11 +200,26 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
   scene.load.image(CLOUDS_TEXTURE, cloudsUrl)
   const { texture, url } = LANDSCAPES[landscape]
   scene.load.image(texture, url)
-  LANDSCAPES[landscape].intro?.forEach((item) => scene.load.image(item.texture, item.url))
+  const mainLights = LANDSCAPES[landscape].nightLights
+  if (mainLights) scene.load.image(mainLights.texture, mainLights.url)
+  LANDSCAPES[landscape].intro?.forEach((item) => {
+    scene.load.image(item.texture, item.url)
+    if (item.nightLights) {
+      scene.load.image(item.nightLights.texture, item.nightLights.url)
+    }
+  })
   LANDSCAPES[landscape].alternates?.forEach((alternate) => scene.load.image(alternate.texture, alternate.url))
   LANDSCAPES[landscape].extraLayers?.forEach((extra) => {
     scene.load.image(extra.texture, extra.url)
-    extra.intro?.forEach((item) => scene.load.image(item.texture, item.url))
+    if (extra.nightLights) {
+      scene.load.image(extra.nightLights.texture, extra.nightLights.url)
+    }
+    extra.intro?.forEach((item) => {
+      scene.load.image(item.texture, item.url)
+      if (item.nightLights) {
+      scene.load.image(item.nightLights.texture, item.nightLights.url)
+    }
+    })
   })
   if (LANDSCAPES[landscape].birds) loadBirdAssets(scene)
   if (LANDSCAPES[landscape].villagers) loadVillagerAssets(scene)

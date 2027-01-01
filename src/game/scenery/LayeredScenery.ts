@@ -5,7 +5,8 @@ import type { NightLiftTarget } from '../effects/index'
 import type { Scenery } from './types'
 import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
 import { createBirds, birdActivity, type Birds } from './birds'
-import { createGlows, type Glows } from './glows'
+import { createStripLights, type StripLights, type StripLightSource } from './stripLights'
+import { LIGHT_BOXES } from './lightBoxes'
 import { createCityVillagers, type CityVillagers } from './cityVillagers'
 
 const WIDTH = 860
@@ -17,13 +18,24 @@ const HEIGHT = 440
 const LANDSCAPE_SPEED = 120
 // Cuanto brillan las luces (fraguas, fogatas) a cada hora.
 const NIGHT_LEVEL: Record<TimeName, number> = { amanecer: 0.25, mediodia: 0, atardecer: 0.6, anochecer: 1 }
-const NIGHT_FADE = 1.5
+// Las luces tardan en encenderse (4 s) y en apagarse (8 s), como las de la ciudad original, para que se vea
+// como se prenden una a una.
+// Las luces de las casas de primer plano van por encima de la penumbra de la noche (20) para no apagarse, como
+// en la ciudad original. Las del castillo lejano van con su capa, por detras de las casas.
+const LIGHTS_DEPTH = 20.5
+const NIGHT_FADE_UP = 4
+const NIGHT_FADE_DOWN = 8
 // Los aldeanos van sobre el suelo (1.1) y por detras de las aves del suelo (1.2) y de Lady.
 const VILLAGERS_DEPTH = 1.15
 // 0.16 son unos 46 px de alto (en la ciudad antigua, 0.12 y unos 35 px).
 const VILLAGERS_SCALE = 0.16
 // Se suben 12 px respecto a la fila de pies de la ciudad antigua (negativo es hacia arriba).
 const VILLAGERS_FEET_OFFSET = -12
+// Parallax vertical al saltar Lady: cuanto sube la escena (fraccion de la altura del salto). El cielo no
+// se mueve (dejaria un hueco arriba); las casas y el suelo van juntos para que no se abra una rendija.
+const CLOUDS_LIFT = 0.02
+const HOUSES_LIFT = 0.08
+const MAX_LIFT = 200
 const CLOUD_SPEED = 40
 const SKY_SPEED = 12
 
@@ -50,6 +62,9 @@ interface BackgroundLayer {
   a: Phaser.GameObjects.Image
   b: Phaser.GameObjects.Image
   speed: number
+  // Parallax vertical: cuanto se mueve con el salto de Lady (fraccion de la altura) y su y de reposo.
+  lift: number
+  baseY: number
   // Si la capa alterna varias imagenes (de ancho distinto) una tras otra en bucle: la tercera
   // imagen de la pareja (en pantalla pueden verse hasta tres) y la lista con el ancho ya calculado.
   strip?: { c: Phaser.GameObjects.Image; items: StripItem[]; length: number }
@@ -75,7 +90,9 @@ export default class LayeredScenery implements Scenery {
   private speedMultiplier = 1
   private paused = false
   private readonly birds?: Birds
-  private readonly glows?: Glows
+  private readonly stripLights?: StripLights
+  // Altura a la que esta Lady sobre el suelo (px), limitada.
+  private lift = 0
   private readonly villagers?: CityVillagers
   // Lo de noche que es (0 a 1) y hacia donde va: las luces se encienden y apagan con fundido.
   private night = 0
@@ -89,17 +106,21 @@ export default class LayeredScenery implements Scenery {
       speed: number,
       place: (image: Phaser.GameObjects.Image) => Phaser.GameObjects.Image,
       sequence?: { texture: string; y: number; overlap?: number }[],
+      lift = 0,
     ): BackgroundLayer => {
       sequence?.forEach((item) => scene.textures.get(item.texture).setFilter(Phaser.Textures.FilterMode.LINEAR))
       scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR)
       const make = () => place(scene.add.image(0, 0, key).setOrigin(0).setDepth(depth))
-      if (!sequence) return { a: make(), b: make(), speed }
+      if (!sequence) {
+        const a = make()
+        return { a, b: make(), speed, lift, baseY: a.y }
+      }
       const items = sequence.map((item) => {
         const source = scene.textures.get(item.texture).getSourceImage()
         return { ...item, width: Math.round((source.width * HEIGHT) / source.height) }
       })
       const length = items.reduce((total, item) => total + item.width - (item.overlap ?? 0), 0)
-      return { a: make(), b: make(), speed, strip: { c: make(), items, length } }
+      return { a: make(), b: make(), speed, lift, baseY: 0, strip: { c: make(), items, length } }
     }
     const full = (image: Phaser.GameObjects.Image) => image.setDisplaySize(WIDTH, HEIGHT)
     const cloudsY = LANDSCAPES[landscape].horizon - CLOUDS_GAP - CLOUDS_BAND_BOTTOM
@@ -110,8 +131,8 @@ export default class LayeredScenery implements Scenery {
 
     this.layers = [
       layer(SKY_TEXTURE, DEPTH.SKY, SKY_SPEED, full),
-      layer(CLOUDS_TEXTURE, DEPTH.CLOUDS, CLOUD_SPEED, clouds),
-      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence),
+      layer(CLOUDS_TEXTURE, DEPTH.CLOUDS, CLOUD_SPEED, clouds, undefined, CLOUDS_LIFT),
+      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence, HOUSES_LIFT),
       ...(LANDSCAPES[landscape].extraLayers ?? []).map((extra) =>
         layer(
           extra.texture,
@@ -119,6 +140,7 @@ export default class LayeredScenery implements Scenery {
           extra.speed,
           (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1),
           extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y }],
+          extra.lift,
         ),
       ),
     ]
@@ -137,20 +159,25 @@ export default class LayeredScenery implements Scenery {
       this.birds = birds
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => birds.destroy())
     }
-    const lit = [...(LANDSCAPES[landscape].intro ?? []), ...(alternates ?? [])].flatMap(({ texture, lights }) =>
-      lights ? [{ texture, spots: lights }] : [],
-    )
-    if (lit.length > 0) {
-      const glows = createGlows(scene, lit)
-      this.glows = glows
-      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => glows.destroy())
-    }
     if (LANDSCAPES[landscape].villagers) {
-      const villagers = createCityVillagers(scene, { worldSpeed: LANDSCAPE_SPEED, depth: VILLAGERS_DEPTH, scale: VILLAGERS_SCALE, feetOffset: () => VILLAGERS_FEET_OFFSET })
+      const villagers = createCityVillagers(scene, { worldSpeed: LANDSCAPE_SPEED, depth: VILLAGERS_DEPTH, scale: VILLAGERS_SCALE, feetOffset: () => VILLAGERS_FEET_OFFSET + this.lift * HOUSES_LIFT })
       this.villagers = villagers
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => villagers.destroy())
     }
     this.liftTargets = this.villagers?.liftTargets ?? []
+    const lightSources: StripLightSource[] = [
+      ...[...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, nightLights: LANDSCAPES[landscape].nightLights }, ...(alternates ?? [])].map((item) => ({ item, depth: LIGHTS_DEPTH, alpha: undefined })),
+      ...(LANDSCAPES[landscape].extraLayers ?? []).flatMap((extra) =>
+        [...(extra.intro ?? []), extra].map((item) => ({ item, depth: extra.depth + 0.01, alpha: extra.alpha })),
+      ),
+    ].flatMap(({ item, depth, alpha }, index) =>
+      item.nightLights ? [{ base: item.texture, lights: item.nightLights.texture, boxes: LIGHT_BOXES[item.texture] ?? [], depth, alpha, seed: index + 1 }] : [],
+    )
+    if (lightSources.length > 0) {
+      const lights = createStripLights(scene, lightSources)
+      this.stripLights = lights
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lights.destroy())
+    }
     this.night = NIGHT_LEVEL[this.time]
     this.applyTime()
   }
@@ -178,11 +205,18 @@ export default class LayeredScenery implements Scenery {
     this.villagers?.setPaused(paused)
   }
 
+  setLift(pixels: number): void {
+    this.lift = Math.min(MAX_LIFT, Math.max(0, pixels))
+  }
+
   private applyTime(): void {
-    this.glows?.hideAll()
-    this.layers.forEach(({ a, b, speed, strip }) => {
+    this.stripLights?.hideAll()
+    this.layers.forEach(({ a, b, speed, strip, lift, baseY }) => {
       const travelled = this.scroll * speed
+      const shift = this.lift * lift
       if (!strip) {
+        a.y = baseY + shift
+        b.y = baseY + shift
         const offset = travelled % WIDTH
         a.x = -offset
         b.x = WIDTH - offset
@@ -200,21 +234,21 @@ export default class LayeredScenery implements Scenery {
       ;[a, b, strip.c].forEach((sprite, k) => {
         const item = strip.items[(index + k) % strip.items.length]
         if (sprite.texture.key !== item.texture) sprite.setTexture(item.texture)
-        sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y)
-        this.glows?.place(item.texture, x, item.y, item.width / sprite.width)
+        sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y + shift)
+        this.stripLights?.place(item.texture, x, item.y + shift, item.width, HEIGHT)
         x += item.width - (item.overlap ?? 0)
       })
     })
     this.villagers?.update(this.t, this.scroll)
-    this.glows?.setLevel(this.night)
-    this.glows?.update(this.t)
+    this.stripLights?.update(this.t, this.night)
     this.climate.update(this.t, this.scroll)
   }
 
   update(delta: number): void {
     this.climate.fade(delta)
     const goal = NIGHT_LEVEL[this.time]
-    this.night += (goal - this.night) * Math.min(1, (delta / 1000) * NIGHT_FADE)
+    const fadeStep = delta / 1000 / (goal > this.night ? NIGHT_FADE_UP : NIGHT_FADE_DOWN)
+    this.night = goal > this.night ? Math.min(goal, this.night + fadeStep) : Math.max(goal, this.night - fadeStep)
     if (this.paused) return
     this.t += delta / 1000
     this.scroll += (delta / 1000) * this.speedMultiplier
