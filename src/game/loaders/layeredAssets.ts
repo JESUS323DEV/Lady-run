@@ -85,6 +85,8 @@ export interface ExtraLayer {
   lift?: number
   // Imagen con solo las luces encendidas de la imagen de la capa, que aparece de noche.
   nightLights?: NightLights
+  // Opacidad maxima de esas luces, si no es la de la capa (la oscuridad de la noche las apaga, y asi destacan mas).
+  lightsAlpha?: number
   // Opacidad (0 a 1): bajarla mezcla la capa con el cielo y da la bruma de lejania sin dibujarla.
   alpha?: number
   // Imagenes que van antes de la de la capa en su ciclo (la muralla de entrada antes de la ciudadela).
@@ -183,6 +185,7 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
         // Su base (fila 636) queda en la 312 y el suelo empieza en la 317: entre las dos se ve una franja azul de cielo.
         y: 0,
         alpha: 0.45,
+        lightsAlpha: 0.8,
         intro: [
           {
             texture: 'city-layers-wall',

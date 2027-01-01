@@ -5,6 +5,7 @@ import type { NightLiftTarget } from '../effects/index'
 import type { Scenery } from './types'
 import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
 import { createBirds, birdActivity, type Birds } from './birds'
+import { createEffect } from '../effects/createEffect'
 import { createStripLights, type StripLights, type StripLightSource } from './stripLights'
 import { LIGHT_BOXES } from './lightBoxes'
 import { createCityVillagers, type CityVillagers } from './cityVillagers'
@@ -16,15 +17,10 @@ const HEIGHT = 440
 // suelo y las nubes y el cielo, mas lejanos, mas despacio. El clima (amanecer o lluvioso) viene
 // de climate.js.
 const LANDSCAPE_SPEED = 120
-// Cuanto brillan las luces (fraguas, fogatas) a cada hora.
-const NIGHT_LEVEL: Record<TimeName, number> = { amanecer: 0.25, mediodia: 0, atardecer: 0.6, anochecer: 1 }
-// Las luces tardan en encenderse (4 s) y en apagarse (8 s), como las de la ciudad original, para que se vea
-// como se prenden una a una.
 // Las luces de las casas de primer plano van por encima de la penumbra de la noche (20) para no apagarse, como
-// en la ciudad original. Las del castillo lejano van con su capa, por detras de las casas.
-const LIGHTS_DEPTH = 20.5
-const NIGHT_FADE_UP = 4
-const NIGHT_FADE_DOWN = 8
+// en la ciudad original, pero por debajo de los aldeanos (20.2) y Lady (20.25) aclarados de noche, para que
+// ellos pasen por delante de las ventanas. Las del castillo lejano van con su capa, por detras de las casas.
+const LIGHTS_DEPTH = 20.1
 // Los aldeanos van sobre el suelo (1.1) y por detras de las aves del suelo (1.2) y de Lady.
 const VILLAGERS_DEPTH = 1.15
 // 0.16 son unos 46 px de alto (en la ciudad antigua, 0.12 y unos 35 px).
@@ -94,8 +90,6 @@ export default class LayeredScenery implements Scenery {
   // Altura a la que esta Lady sobre el suelo (px), limitada.
   private lift = 0
   private readonly villagers?: CityVillagers
-  // Lo de noche que es (0 a 1) y hacia donde va: las luces se encienden y apagan con fundido.
-  private night = 0
   private time: TimeName = DEFAULT_TIME
   private weather: WeatherName = DEFAULT_WEATHER
 
@@ -146,6 +140,9 @@ export default class LayeredScenery implements Scenery {
     ]
 
     this.climate = createClimate(scene, {
+      // Las luces de noche siguen el nivel de windowLights del clima (horas, amanecer, clima y fundidos
+      // incluidos), como las ventanas de la ciudad original. Este efecto no dibuja nada: solo lleva el nivel.
+      extraFx: { windowLights: createEffect({ objects: [], draw: () => undefined, intensity: 0 }) },
       backgroundSpeed: LANDSCAPE_SPEED,
       skySpeed: SKY_SPEED,
       footY: LANDSCAPES[landscape].footY,
@@ -168,7 +165,7 @@ export default class LayeredScenery implements Scenery {
     const lightSources: StripLightSource[] = [
       ...[...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, nightLights: LANDSCAPES[landscape].nightLights }, ...(alternates ?? [])].map((item) => ({ item, depth: LIGHTS_DEPTH, alpha: undefined })),
       ...(LANDSCAPES[landscape].extraLayers ?? []).flatMap((extra) =>
-        [...(extra.intro ?? []), extra].map((item) => ({ item, depth: extra.depth + 0.01, alpha: extra.alpha })),
+        [...(extra.intro ?? []), extra].map((item) => ({ item, depth: extra.depth + 0.01, alpha: extra.lightsAlpha ?? extra.alpha })),
       ),
     ].flatMap(({ item, depth, alpha }, index) =>
       item.nightLights ? [{ base: item.texture, lights: item.nightLights.texture, boxes: LIGHT_BOXES[item.texture] ?? [], depth, alpha, seed: index + 1 }] : [],
@@ -178,7 +175,6 @@ export default class LayeredScenery implements Scenery {
       this.stripLights = lights
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lights.destroy())
     }
-    this.night = NIGHT_LEVEL[this.time]
     this.applyTime()
   }
 
@@ -240,15 +236,12 @@ export default class LayeredScenery implements Scenery {
       })
     })
     this.villagers?.update(this.t, this.scroll)
-    this.stripLights?.update(this.t, this.night)
+    this.stripLights?.update(this.t, this.climate.fx.windowLights?.intensity ?? 0)
     this.climate.update(this.t, this.scroll)
   }
 
   update(delta: number): void {
     this.climate.fade(delta)
-    const goal = NIGHT_LEVEL[this.time]
-    const fadeStep = delta / 1000 / (goal > this.night ? NIGHT_FADE_UP : NIGHT_FADE_DOWN)
-    this.night = goal > this.night ? Math.min(goal, this.night + fadeStep) : Math.max(goal, this.night - fadeStep)
     if (this.paused) return
     this.t += delta / 1000
     this.scroll += (delta / 1000) * this.speedMultiplier
