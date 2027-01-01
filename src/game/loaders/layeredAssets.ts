@@ -20,6 +20,7 @@ import cityWorkshopLightsUrl from '../assets/city/capas-nuevas/taller-luces.png'
 import cityMarketLightsUrl from '../assets/city/capas-nuevas/mercado-luces.png'
 import cityPlazaLightsUrl from '../assets/city/capas-nuevas/plaza-luces.png'
 import cityStreetLightsUrl from '../assets/city/capas-nuevas/callejon-luces.png'
+import cityStreet2LightsUrl from '../assets/city/capas-nuevas/calle-2-luces.png'
 import cityWallLightsUrl from '../assets/city/capas-nuevas/muralla-luces.png'
 import cityFarLightsUrl from '../assets/city/capas-nuevas/ciudadela-luces.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
@@ -158,7 +159,12 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
       // Sus edificios acaban 59 px (de 896) mas abajo que los demas: se sube para que apoyen igual. Se
       // queda 3 px por debajo del ajuste exacto (-29) para que su base entre bajo el suelo y no deje
       // una rendija por la que se vea el horizonte.
-      { texture: 'city-layers-street-2', url: cityStreet2Url, y: -26 },
+      {
+        texture: 'city-layers-street-2',
+        url: cityStreet2Url,
+        y: -26,
+        nightLights: { texture: 'city-layers-street-2-lights', url: cityStreet2LightsUrl },
+      },
     ],
     extraLayers: [
       // La ciudadela del reino, muy al fondo: lenta (a un sexto de la velocidad del suelo) y bastante
@@ -208,7 +214,10 @@ export function loadLayeredAssets(scene: Phaser.Scene, landscape: LandscapeName)
       scene.load.image(item.nightLights.texture, item.nightLights.url)
     }
   })
-  LANDSCAPES[landscape].alternates?.forEach((alternate) => scene.load.image(alternate.texture, alternate.url))
+  LANDSCAPES[landscape].alternates?.forEach((alternate) => {
+    scene.load.image(alternate.texture, alternate.url)
+    if (alternate.nightLights) scene.load.image(alternate.nightLights.texture, alternate.nightLights.url)
+  })
   LANDSCAPES[landscape].extraLayers?.forEach((extra) => {
     scene.load.image(extra.texture, extra.url)
     if (extra.nightLights) {
