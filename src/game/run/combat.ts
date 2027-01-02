@@ -44,6 +44,8 @@ export interface Combat {
   reset(): void
   readonly charges: number
   fire(): void
+  // Quita los huesos que estan entre esas dos x (los destruye la ulti).
+  clearBonesIn(left: number, right: number): void
   update(ms: number): void
   destroy(): void
 }
@@ -270,6 +272,13 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
     reset,
     get charges() {
       return charges
+    },
+    clearBonesIn(left, right) {
+      bones = bones.filter((bone) => {
+        const inside = bone.sprite.x >= left && bone.sprite.x <= right
+        if (inside) bone.sprite.destroy()
+        return !inside
+      })
     },
     fire() {
       if (defeated || charges <= 0 || clock < cooldownUntil) return

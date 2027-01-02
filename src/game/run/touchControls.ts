@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { ULTI_BAR_WIDTH, ULTI_BAR_Y } from './config'
 import { HUD_DEPTH, HUD_STYLE } from './hud'
 import type { JumpStyle } from '../loaders/ladyAssets'
 
@@ -13,11 +14,12 @@ interface TouchControlsOptions {
   onJump(): void
   onAction(): void
   onPower(style: JumpStyle): void
+  onUlti(): void
 }
 
 export interface TouchControls {
   // Actualiza el satelite de accion (null: no hay ninguno en este modo).
-  refresh(action: ActionView | null): void
+  refresh(action: ActionView | null, ultiReady: boolean): void
   destroy(): void
 }
 
@@ -33,6 +35,8 @@ const POWERS: { style: JumpStyle; label: string; angle: number }[] = [
   { style: 'giro', label: 'Giro', angle: 125 },
   { style: 'rodada', label: 'Rodada', angle: 170 },
 ]
+// Boton de la ulti: redondo, al final (derecha) de la barra de ulti; solo se puede pulsar con la barra llena.
+const ULTI_RADIUS = 24
 const BUTTON_DEPTH = HUD_DEPTH + 2
 
 const BASE_FILL = 0x1b2a3a
@@ -64,6 +68,12 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
   const jumpIcon = scene.add.text(cx, cy, '▲', { ...HUD_STYLE, fontSize: '40px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
 
   const px = scene.scale.width - MARGIN
+  const ultiX = scene.scale.width / 2 + ULTI_BAR_WIDTH / 2 + ULTI_RADIUS + 8
+  const ultiY = Math.min(ULTI_BAR_Y, height - ULTI_RADIUS - 4)
+  const ulti = makeButton(ultiX, ultiY, ULTI_RADIUS, options.onUlti).setFillStyle(0x6a4a00, 0.9).setStrokeStyle(3, 0xffd54f, 1).setAlpha(0.4)
+  ulti.disableInteractive()
+  const ultiLabel = scene.add.text(ultiX, ultiY, 'ULTI', { ...HUD_STYLE, fontSize: '12px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1).setAlpha(0.5)
+  let ultiShown = false
   const sx = px
   const sy = cy
   const action = makeButton(sx, sy, POWER_RADIUS, options.onAction).setVisible(false)
@@ -85,7 +95,14 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
   let actionShown = false
 
   return {
-    refresh(view) {
+    refresh(view, ultiReady) {
+      if (ultiReady !== ultiShown) {
+        ultiShown = ultiReady
+        ulti.setAlpha(ultiReady ? 1 : 0.4)
+        ultiLabel.setAlpha(ultiReady ? 1 : 0.5)
+        if (ultiReady) ulti.setInteractive()
+        else ulti.disableInteractive()
+      }
       const show = view !== null
       if (show !== actionShown) {
         actionShown = show
@@ -105,6 +122,8 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
     destroy() {
       jump.destroy()
       jumpIcon.destroy()
+      ulti.destroy()
+      ultiLabel.destroy()
       action.destroy()
       actionLabel.destroy()
       actionCount.destroy()

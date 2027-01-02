@@ -90,11 +90,32 @@ export const SCENERY_BASE_SPEED = 120
 // Combate (prototipo de la fase 1 del Modo Historia). Las cifras de huesos y daño son las del original
 // (recarga 5 s, 1 s entre disparos, 4 cargas, 5 de daño, 350 px/s) con la velocidad x2 como el resto.
 export type RunMode = 'libre' | 'fase1' | 'jefe'
+// Barra de ulti: se llena destruyendo obstaculos (con poderes o con huesos), ULTI_PER_OBSTACLE por cada uno.
+export const ULTI_MAX = 10
+export const ULTI_PER_OBSTACLE = 1
+// Carga con la que empieza cada partida (para probar la ulti: llena).
+export const ULTI_START = ULTI_MAX
+// Posicion y tamano de la barra (abajo en el centro).
+export const ULTI_BAR_WIDTH = 220
+export const ULTI_BAR_HEIGHT = 16
+export const ULTI_BAR_Y = 426
+// Ulti (Picado Supremo): sube hasta ULTI_HEIGHT, se queda arriba y cae en picado; al tocar el suelo destruye todo lo que hay en pantalla.
+export const ULTI_HEIGHT = 320
+export const ULTI_UP_MS = 400
+export const ULTI_HANG_MS = 300
+export const ULTI_DIVE_MS = 280
+// Carga antes de la ulti: el mundo se para este tiempo (ms) mientras Lady se ilumina y se oscurece la pantalla.
+export const ULTI_CHARGE_MS = 700
+// Giro supremo: velocidad de absorcion (px/s, mas ULTI_PULL_ACCEL al final), altura del centro del cuerpo de Lady sobre sus pies y distancia a la que se destruye el obstaculo.
+export const ULTI_PULL_SPEED = 500
+export const ULTI_PULL_ACCEL = 1300
+export const ULTI_PULL_BODY = 45
+export const ULTI_ABSORB_DIST = 50
 export const ENEMY_HP = 20
 export const BONE_DAMAGE = 5
 export const BONE_SPEED = 700
-export const BONE_MAX_CHARGES = 4
-export const BONE_RECHARGE_MS = 5000
+export const BONE_MAX_CHARGES = 5
+export const BONE_RECHARGE_MS = 3000
 export const BONE_COOLDOWN_MS = 1000
 export const BONE_HIT = { width: 40, height: 16 }
 // Altura de salida del hueso sobre los pies de Lady (a la altura del pecho).

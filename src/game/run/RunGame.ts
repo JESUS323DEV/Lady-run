@@ -18,6 +18,17 @@ import {
   POWER_DIVE_SPEED,
   POWER_DROP_PX,
   POWER_KIND,
+  ULTI_BAR_HEIGHT,
+  ULTI_BAR_WIDTH,
+  ULTI_BAR_Y,
+  ULTI_ABSORB_DIST,
+  ULTI_CHARGE_MS,
+  ULTI_MAX,
+  ULTI_PULL_ACCEL,
+  ULTI_PULL_BODY,
+  ULTI_PULL_SPEED,
+  ULTI_START,
+  ULTI_PER_OBSTACLE,
   POWER_LIFT_PX,
   POWER_MS,
   POWER_WINDUP_MS,
@@ -45,6 +56,7 @@ import { createCombat, type Combat } from './combat'
 import { createPhaseOne, type PhaseOne } from './phaseOne'
 import { HUD_DEPTH, HUD_STYLE } from './hud'
 import { createSpawner, speedAt, tierAt } from './spawner'
+import { ULTIS, type UltiContext, type UltiDef, type UltiId } from './ultis'
 import { createTouchControls, type ActionView, type TouchControls } from './touchControls'
 
 export interface RunGame {
@@ -61,6 +73,10 @@ export interface RunGame {
   readonly active: boolean
   // Poder (salto acrobatico como ataque): solo desde el suelo; destruye los terrestres con los que choca tras el inicio de su animacion.
   usePower(style: JumpStyle): void
+  // Boton de la ulti (solo con la barra llena).
+  useUlti(): void
+  // Ulti que se usa (la eligen las pruebas del laboratorio).
+  setUlti(id: UltiId): void
   // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
   setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
@@ -82,6 +98,8 @@ interface RunOptions {
 
 interface Obstacle {
   sprite: Phaser.GameObjects.Sprite
+  // Absorbido por la ulti de giro: ya no sigue al escenario, va hacia Lady.
+  pulled?: boolean
   // Y de reposo del sprite, sin el desplazamiento del suelo.
   baseY: number
   hit: boolean
@@ -131,7 +149,29 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   let hurtAt: number | null = null
   let obstacles: Obstacle[] = []
   let groundShift = 0
-  let hud: { stats: Phaser.GameObjects.Text; lives: Phaser.GameObjects.Text } | null = null
+  let hud: {
+    stats: Phaser.GameObjects.Text
+    lives: Phaser.GameObjects.Text
+    ultiBack: Phaser.GameObjects.Rectangle
+    ultiFill: Phaser.GameObjects.Rectangle
+    ultiText: Phaser.GameObjects.Text
+  } | null = null
+  // Carga de la ulti (0..ULTI_MAX).
+  let ulti = 0
+  // Ulti en marcha (null: ninguna): ms de partida en que empezo y altura desde la que arranca.
+  let ultiAct: { at: number; from: number; ring: Phaser.GameObjects.Arc | null } | null = null
+  // Carga previa a la ulti (null: ninguna): ms transcurridos, altura de Lady y los efectos en pantalla.
+  let ultiCharge: { t: number; from: number; shade: Phaser.GameObjects.Rectangle; ring: Phaser.GameObjects.Arc } | null = null
+  const clearCharge = () => {
+    ultiCharge?.shade.destroy()
+    ultiCharge?.ring.destroy()
+    ultiCharge = null
+  }
+  let ultiId: UltiId = 'picado'
+  const baseScale = lady.scaleX
+  const addUlti = () => {
+    ulti = Math.min(ULTI_MAX, ulti + ULTI_PER_OBSTACLE)
+  }
   let overlay: Phaser.GameObjects.GameObject[] = []
   let mode: RunMode = 'libre'
   let combat: Combat | null = null
@@ -241,6 +281,118 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     return { style: 'normal', frame: 1 + Math.min(air - 1, Math.floor(progress * air)) }
   }
 
+  // Ulti elegida: cada una (ver ultis.ts) dice donde esta Lady y que zona destruye en cada instante.
+  const endUlti = (def: UltiDef) => {
+    ultiAct?.ring?.destroy()
+    ultiAct = null
+    lady.clearTint()
+    lady.setScale(baseScale)
+    lady.setX(ladyX)
+    land()
+    lady.setY(groundY)
+    if (!def.impact) return
+    scene.cameras.main.flash(220, 255, 255, 255)
+    scene.cameras.main.shake(320, 0.012)
+    const ring = scene.add.circle(ladyX, groundY, 20).setStrokeStyle(10, 0xffd54f, 1).setDepth(HUD_DEPTH - 1)
+    scene.tweens.add({ targets: ring, radius: 720, alpha: 0, duration: 550, onComplete: () => ring.destroy() })
+  }
+
+  const destroyInZone = (left: number, right: number) => {
+    obstacles = obstacles.filter((o) => {
+      const b = obstacleBox(o.sprite)
+      if (b.right < left || b.left > right) return true
+      const sprite = o.sprite
+      scene.tweens.add({ targets: sprite, alpha: 0, scaleX: sprite.scaleX * 1.4, scaleY: sprite.scaleY * 1.4, duration: 220, onComplete: () => sprite.destroy() })
+      return false
+    })
+    combat?.clearBonesIn(left, right)
+  }
+
+  // Torbellino: cada obstaculo visible va hacia Lady (mas rapido segun avanza la ulti) girando, y se destruye al llegar.
+  const absorb = (o: Obstacle): false => {
+    const sprite = o.sprite
+    scene.tweens.add({ targets: sprite, alpha: 0, scaleX: 0, scaleY: 0, duration: 120, onComplete: () => sprite.destroy() })
+    return false
+  }
+
+  const pullObstacles = (targetX: number, targetY: number, progress: number, dt: number) => {
+    obstacles = obstacles.filter((o) => {
+      if (!o.pulled) {
+        if (o.sprite.x > width) return true
+        o.pulled = true
+      }
+      const dx = targetX - o.sprite.x
+      const dy = targetY - o.sprite.y
+      const dist = Math.hypot(dx, dy)
+      if (dist < ULTI_ABSORB_DIST) return absorb(o)
+      const step = Math.min(dist, (ULTI_PULL_SPEED + ULTI_PULL_ACCEL * progress) * dt)
+      o.sprite.x += (dx / dist) * step
+      o.sprite.y += (dy / dist) * step
+      o.sprite.angle += 540 * dt
+      return true
+    })
+  }
+
+  // Carga: el mundo esta parado; Lady pulsa en dorado, la pantalla se oscurece y un anillo se cierra hacia ella. Al acabar arranca la ulti.
+  const updateCharge = (ms: number) => {
+    if (!ultiCharge) return
+    ultiCharge.t += ms
+    const p = Math.min(1, ultiCharge.t / ULTI_CHARGE_MS)
+    const pose = ULTIS[ultiId].pose(0, { ladyX, width, from: ultiCharge.from })
+    ultiCharge.shade.setAlpha(0.45 * p)
+    ultiCharge.ring.radius = 300 * (1 - p) + 30
+    ultiCharge.ring.setPosition(ladyX, groundY - ultiCharge.from - ULTI_PULL_BODY).setAlpha(0.3 + 0.7 * p)
+    lady.setScale(baseScale * (1 + 0.1 * Math.sin(ultiCharge.t / 55)))
+    if (pose.style !== null && shownPose !== 'carga') {
+      shownPose = 'carga'
+      lady.setTexture(LADY_JUMP_STYLES[pose.style].key, pose.frame)
+    }
+    if (p < 1) return
+    const from = ultiCharge.from
+    clearCharge()
+    lady.setScale(baseScale)
+    options.freezeWorld(false)
+    ultiAct = { at: elapsed, from, ring: null }
+    grounded = false
+    shownPose = ''
+  }
+
+  const updateUlti = (dt: number) => {
+    if (!ultiAct) return
+    const def = ULTIS[ultiId]
+    const t = elapsed - ultiAct.at
+    const ctx: UltiContext = { ladyX, width, from: ultiAct.from }
+    const zone = def.zone(t, ctx)
+    if (zone) destroyInZone(zone.left, zone.right)
+    if (t >= def.durationMs) {
+      endUlti(def)
+      return
+    }
+    const pose = def.pose(t, ctx)
+    height = pose.height
+    if (def.pullFromMs !== undefined && def.pullUntilMs !== undefined) {
+      if (t >= def.pullFromMs && t < def.pullUntilMs) pullObstacles(pose.x, groundY - pose.height - ULTI_PULL_BODY, (t - def.pullFromMs) / (def.pullUntilMs - def.pullFromMs), dt)
+      else if (t >= def.pullUntilMs) obstacles = obstacles.filter((o) => (o.pulled ? absorb(o) : true))
+    }
+    const id = `${pose.style}:${pose.frame}`
+    if (id !== shownPose) {
+      shownPose = id
+      if (pose.style === null) lady.play(LADY_RUN_ANIM)
+      else lady.setTexture(LADY_JUMP_STYLES[pose.style].key, pose.frame)
+    }
+    lady.setScale(baseScale * pose.scale)
+    lady.setPosition(pose.x, groundY - pose.height)
+    const radius = def.ring?.(t) ?? null
+    if (radius === null) {
+      ultiAct.ring?.destroy()
+      ultiAct.ring = null
+    } else {
+      if (!ultiAct.ring) ultiAct.ring = scene.add.circle(ladyX, groundY - pose.height, radius).setStrokeStyle(8, 0xffd54f, 0.9).setDepth(HUD_DEPTH - 1)
+      ultiAct.ring.radius = radius
+      ultiAct.ring.setPosition(pose.x, groundY - pose.height)
+    }
+  }
+
   const showJumpPose = () => {
     const { style, frame } = jumpFrame()
     const id = `${style}:${frame}`
@@ -337,12 +489,22 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     const goal = mode === 'fase1' ? `/${PHASE1_DISTANCE_M}` : ''
     hud.stats.setText(`Puntos ${score}   Metros ${meters}${goal}`)
     hud.lives.setText(`Vidas ${lives}`)
+    const full = ulti >= ULTI_MAX
+    hud.ultiFill.setScale(ulti / ULTI_MAX, 1).setFillStyle(full ? 0xffd54f : 0xb07cff)
+    hud.ultiText.setText(full ? 'ULTI LISTA' : 'ULTI')
   }
 
   const reset = () => {
     clearObstacles()
     clearOverlay()
     combat?.reset()
+    ulti = ULTI_START
+    clearCharge()
+    ultiAct?.ring?.destroy()
+    ultiAct = null
+    lady.clearTint()
+    lady.setScale(baseScale)
+    lady.setX(ladyX)
     phaseOne?.reset()
     frozenByPhase = false
     elapsed = 0
@@ -361,7 +523,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   }
 
   const jump = () => {
-    if (power || airPower) return
+    if (power || airPower || ultiAct || ultiCharge) return
     hurtAt = null
     if (grounded) {
       // Fase 1: anota cuanto faltaba para el choque con lo que este salto esquiva, para puntuarlo al pasar.
@@ -417,17 +579,21 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
           destroyObstacle: (target) => {
             obstacles = obstacles.filter((o) => o !== target)
             target.sprite.destroy()
+            addUlti()
           },
           onDefeated: () => finish('Fase 1 superada'),
         })
       }
       if (!controls) {
-        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire(), onPower: (style) => api.usePower(style) })
+        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire(), onPower: (style) => api.usePower(style), onUlti: () => api.useUlti() })
       }
       if (!active) {
         hud = {
           stats: scene.add.text(16, 12, '', HUD_STYLE).setScrollFactor(0).setDepth(HUD_DEPTH),
           lives: scene.add.text(width - 16, 12, '', HUD_STYLE).setOrigin(1, 0).setScrollFactor(0).setDepth(HUD_DEPTH),
+          ultiBack: scene.add.rectangle(width / 2 - ULTI_BAR_WIDTH / 2, ULTI_BAR_Y, ULTI_BAR_WIDTH, ULTI_BAR_HEIGHT, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(HUD_DEPTH),
+          ultiFill: scene.add.rectangle(width / 2 - ULTI_BAR_WIDTH / 2, ULTI_BAR_Y, ULTI_BAR_WIDTH, ULTI_BAR_HEIGHT, 0xb07cff).setOrigin(0, 0.5).setDepth(HUD_DEPTH + 1),
+          ultiText: scene.add.text(width / 2, ULTI_BAR_Y, '', { ...HUD_STYLE, fontSize: '13px' }).setOrigin(0.5).setDepth(HUD_DEPTH + 2),
         }
       }
       active = true
@@ -446,8 +612,17 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       controls = null
       hud?.stats.destroy()
       hud?.lives.destroy()
+      hud?.ultiBack.destroy()
+      hud?.ultiFill.destroy()
+      hud?.ultiText.destroy()
       hud = null
       over = false
+      ultiAct?.ring?.destroy()
+      ultiAct = null
+      clearCharge()
+      lady.clearTint()
+      lady.setScale(baseScale)
+      lady.setX(ladyX)
       land()
       lady.setY(groundY).setAlpha(1)
       options.freezeWorld(false)
@@ -468,7 +643,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       jump()
     },
     fire() {
-      if (!active || over || paused) return
+      if (!active || over || paused || ultiCharge) return
       if (phaseOne) phaseOne.tap()
       else combat?.fire()
     },
@@ -481,9 +656,28 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     get active() {
       return active
     },
+    useUlti() {
+      if (!active || over || paused || ultiAct || ultiCharge || ulti < ULTI_MAX) return
+      if (phaseOne && (phaseOne.tapping || phaseOne.frozen)) return
+      ulti = 0
+      power = null
+      airPower = null
+      hurtAt = null
+      velocity = 0
+      shownPose = ''
+      const shade = scene.add.rectangle(0, 0, width, scene.scale.height, 0x000000, 0).setOrigin(0).setScrollFactor(0).setDepth(HUD_DEPTH - 2)
+      const ring = scene.add.circle(ladyX, groundY - height - ULTI_PULL_BODY, 330).setStrokeStyle(8, 0xffd54f, 1).setDepth(HUD_DEPTH - 1)
+      ultiCharge = { t: 0, from: height, shade, ring }
+      options.freezeWorld(true)
+      lady.stop()
+      lady.setTint(0xffd54f)
+    },
+    setUlti(id) {
+      ultiId = id
+    },
     usePower(style) {
       const kind = POWER_KIND[style]
-      if (!kind || !active || over || paused || power || airPower) return
+      if (!kind || !active || over || paused || power || airPower || ultiAct || ultiCharge) return
       if (phaseOne && (phaseOne.tapping || phaseOne.frozen)) return
       if (!grounded) {
         // Desde el aire (tras el salto normal o el doble): solo los aereos o hibridos. No gasta el doble salto.
@@ -510,7 +704,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     },
     update(delta) {
       if (!active) return
-      controls?.refresh(actionView())
+      controls?.refresh(actionView(), ulti >= ULTI_MAX && !ultiAct && !ultiCharge && !over)
       if (over) {
         sinceOver += delta
         return
@@ -519,6 +713,10 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       // Un tirón (cambio de pestaña) no debe teletransportar nada.
       const ms = Math.min(delta, 50)
       const dt = ms / 1000
+      if (ultiCharge) {
+        updateCharge(ms)
+        return
+      }
 
       if (phaseOne) {
         // Buen momento para que entre el jefe: Lady en el suelo y sin obstaculos encima ni muy cerca delante.
@@ -551,7 +749,8 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         return
       }
 
-      if (!grounded) {
+      if (ultiAct) updateUlti(dt)
+      else if (!grounded) {
         velocity -= GRAVITY * dt
         if (airPower) {
           if (POWER_KIND[airPower.style] === 'hibrido') {
@@ -593,6 +792,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       const airPowerOn = airPower !== null
       const broken = new Set<Obstacle>()
       obstacles.forEach((o) => {
+        if (o.pulled) return
         o.sprite.x -= speed * dt
         o.sprite.y = o.baseY + groundShift
         const b = obstacleBox(o.sprite)
@@ -620,11 +820,12 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         if (((powerArmed && !o.aerial) || airPowerOn) && !o.hit && overlaps(box, b)) {
           broken.add(o)
           if (phaseOne && !o.aerial) phaseOne.addEnergy('normal', ENERGY_NORMAL, ladyX, groundY - height - 100)
+          addUlti()
           const sprite = o.sprite
           scene.tweens.add({ targets: sprite, alpha: 0, scaleX: sprite.scaleX * 1.3, scaleY: sprite.scaleY * 1.3, duration: 180, onComplete: () => sprite.destroy() })
           return
         }
-        if (o.hit || elapsed < invulnUntil) return
+        if (o.hit || ultiAct || elapsed < invulnUntil) return
         if (overlaps(box, b)) {
           o.hit = true
           lives -= 1

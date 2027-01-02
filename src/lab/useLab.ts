@@ -21,6 +21,7 @@ import {
 } from '../game/obstacles/registry'
 import type { ObstacleCategory, ObstacleSettings } from '../game/obstacles/types'
 import type { RunMode } from '../game/run/config'
+import { ULTI_IDS, type UltiId } from '../game/run/ultis'
 
 // Los nombres de la biblioteca que usa la interfaz: el resto de archivos de lab/ los toman de aqui.
 export type { SceneryName, SceneryCategory, TimeName, WeatherName }
@@ -52,6 +53,10 @@ export interface Lab {
   // Partida del prototipo de Modo Libre en curso.
   running: boolean
   startRun(mode: RunMode): void
+  // Ulti que se usa en la partida (prueba).
+  ulti: UltiId
+  ultis: UltiId[]
+  changeUlti(id: UltiId): void
   stopRun(): void
   play(): void
   pause(): void
@@ -71,6 +76,7 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   const [time, setTime] = useState(DEFAULT_TIME)
   const [weather, setWeather] = useState(DEFAULT_WEATHER)
   const [running, setRunning] = useState(false)
+  const [ulti, setUlti] = useState<UltiId>('picado')
   const [obstacle, setObstacle] = useState<ObstacleId | null>(null)
   const [obstacleSettings, setObstacleSettings] = useState<ObstacleSettings>(NO_OBSTACLE_SETTINGS)
 
@@ -153,6 +159,11 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     emit(LADY_EVENTS.RUN_START, mode)
   }, [emit])
 
+  const changeUlti = useCallback((id: UltiId) => {
+    setUlti(id)
+    emit(LADY_EVENTS.ULTI, id)
+  }, [emit])
+
   const stopRun = useCallback(() => {
     setRunning(false)
     emit(LADY_EVENTS.RUN_STOP)
@@ -173,6 +184,9 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     running,
     startRun,
     stopRun,
+    ulti,
+    ultis: ULTI_IDS,
+    changeUlti,
     obstacleCategories: OBSTACLE_CATEGORIES,
     obstaclesOf,
     obstacle,

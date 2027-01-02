@@ -8,6 +8,7 @@ import type { Scenery, SceneryDef, SceneryExit } from '../scenery/types'
 import { LADY_EVENTS, onLadyEvent, offLadyEvent } from '../testEvents'
 import { loadObstacleAssets, createObstacleAnimations } from '../obstacles/loader'
 import { createObstacleRunner, type ObstacleRunner } from '../obstacles/ObstacleRunner'
+import { isUltiId, type UltiId } from '../run/ultis'
 import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleSettings } from '../obstacles/types'
 import { createRunGame, type RunGame } from '../run/RunGame'
@@ -32,6 +33,7 @@ const STATE = {
   WEATHER: 'lady:weather',
   OBSTACLE: 'lady:obstacle',
   OBSTACLE_SETTINGS: 'lady:obstacle-settings',
+  ULTI: 'lady:ulti',
 }
 
 // Datos con los que se reinicia la escena al cambiar de escenario.
@@ -179,6 +181,7 @@ export default class ForestScene extends Phaser.Scene {
     onLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
     onLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
     onLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
+    onLadyEvent(events, LADY_EVENTS.ULTI, this.handleUlti, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
       offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
@@ -190,6 +193,7 @@ export default class ForestScene extends Phaser.Scene {
       offLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
       offLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
       offLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
+      offLadyEvent(events, LADY_EVENTS.ULTI, this.handleUlti, this)
     })
 
     // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
@@ -203,6 +207,9 @@ export default class ForestScene extends Phaser.Scene {
     if (isObstacleId(obstacle)) this.handleObstacle(obstacle)
     const obstacleSettings: unknown = registry.get(STATE.OBSTACLE_SETTINGS)
     if (isObstacleSettings(obstacleSettings)) this.handleObstacleSettings(obstacleSettings)
+    // Tambien la ulti elegida.
+    const ulti: unknown = registry.get(STATE.ULTI)
+    if (isUltiId(ulti)) this.handleUlti(ulti)
   }
 
   update(_time: number, delta: number) {
@@ -259,6 +266,11 @@ export default class ForestScene extends Phaser.Scene {
     if (!stage) return
     stage.obstacles.setSuspended(true)
     stage.run.start(mode)
+  }
+
+  private readonly handleUlti = (id: UltiId) => {
+    this.game.registry.set(STATE.ULTI, id)
+    this.stage?.run.setUlti(id)
   }
 
   private readonly handleRunStop = () => {

@@ -1,5 +1,6 @@
 // Nombres amigables de la interfaz. Las claves son las de la biblioteca (sceneries.js,
 // ambiences.js); si una clave nueva no esta aqui, se muestra su nombre tecnico con formato.
+import type { UltiId } from '../game/run/ultis'
 import type { ObstacleCategory, SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
 
 type Labels<N extends string> = Partial<Record<N, string>>
@@ -30,6 +31,12 @@ export const SCENERY_LABELS: Labels<SceneryName> = {
   'pradera-capas': 'Pradera por capas (prueba)',
   'pradera-aldea': 'Aldea al otro lado del puente (prueba)',
   'ciudad-capas': 'Ciudad por capas (prueba)',
+}
+
+export const ULTI_LABELS: Labels<UltiId> = {
+  picado: 'Picado',
+  giro: 'Giro',
+  rodada: 'Rodada',
 }
 
 export const TIME_LABELS: Labels<TimeName> = {

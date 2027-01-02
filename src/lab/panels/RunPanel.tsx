@@ -1,8 +1,12 @@
+import ChoiceGroup from '../components/ChoiceGroup'
+import { ULTI_LABELS, toOptions } from '../labels'
 import type { PanelProps } from '../sections'
 
 // Prototipos de partida: Modo Libre (obstaculos al azar) y las fases del Historia.
 export default function RunPanel({ lab }: PanelProps) {
   return (
+    <>
+    <ChoiceGroup label="Ulti (prueba)" options={toOptions(lab.ultis, ULTI_LABELS)} value={lab.ulti} onChange={lab.changeUlti} />
     <div className="lab-field">
       <span className="lab-field-label">Modo Libre (prototipo)</span>
       <div className="lab-playback-buttons">
@@ -40,5 +44,6 @@ export default function RunPanel({ lab }: PanelProps) {
         Hueso (o W, o X): destruyen obstáculos y le quitan vida.
       </p>
     </div>
+    </>
   )
 }
