@@ -26,18 +26,23 @@ export interface TouchControls {
 const JUMP_RADIUS = 52
 // Distancia del boton de salto a los bordes. Va en la esquina inferior izquierda, entre el borde y Lady.
 const MARGIN = 70
-// Abajo a la derecha: el boton central es la accion (golpe / hueso) y los poderes orbitan a su alrededor.
+// Abajo a la derecha: el poder principal (Barril) en el centro y los demas poderes orbitando a su alrededor.
+// El ataque basico (golpe / hueso) es pequeno y va al lado del boton de salto, abajo a su derecha.
+const ACTION_RADIUS = 28
 const POWER_RADIUS = 34
 const POWER_SATELLITE_RADIUS = 22
 const POWER_ORBIT_RADIUS = 64
 // Margen del grupo de la derecha (mas pegado a la esquina que el salto) y opacidad en reposo: se ven poco y se iluminan al pulsar.
 const POWER_MARGIN = 46
 const POWER_REST_ALPHA = 0.5
-const POWERS: { style: JumpStyle; label: string; angle: number }[] = [
-  { style: 'picado', label: 'Picado', angle: 80 },
-  { style: 'giro', label: 'Giro', angle: 125 },
-  { style: 'rodada', label: 'Rodada', angle: 170 },
+const POWERS: { style: JumpStyle; label: string }[] = [
+  { style: 'barril', label: 'Barril' },
+  { style: 'picado', label: 'Picado' },
+  { style: 'giro', label: 'Giro' },
+  { style: 'rodada', label: 'Rodada' },
 ]
+// Angulos de los huecos de poder: 0 es el principal (en la esquina) y el resto orbitan a su alrededor.
+const SLOT_ANGLES = [0, 80, 125, 170]
 // Boton de la ulti: redondo, al final (derecha) de la barra de ulti; solo se puede pulsar con la barra llena.
 const ULTI_RADIUS = 24
 const BUTTON_DEPTH = HUD_DEPTH + 2
@@ -79,41 +84,54 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
   ulti.disableInteractive()
   const ultiLabel = scene.add.text(ultiX, ultiY, 'ULTI', { ...HUD_STYLE, fontSize: '12px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1).setAlpha(0.5)
   let ultiShown = false
-  const sx = px
-  const sy = py
+  const sx = cx + JUMP_RADIUS + ACTION_RADIUS * 0.7
+  const sy = height - ACTION_RADIUS - 2
   let actionRest = POWER_REST_ALPHA
-  const action = makeButton(sx, sy, POWER_RADIUS, options.onAction, () => actionRest).setVisible(false)
+  const action = makeButton(sx, sy, ACTION_RADIUS, options.onAction, () => actionRest).setVisible(false)
   action.disableInteractive()
-  const actionLabel = scene.add.text(sx, sy - 8, '', { ...HUD_STYLE, fontSize: '13px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
-  const actionCount = scene.add.text(sx, sy + 9, '', { ...HUD_STYLE, fontSize: '18px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
+  const actionLabel = scene.add.text(sx, sy - 7, '', { ...HUD_STYLE, fontSize: '10px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
+  const actionCount = scene.add.text(sx, sy + 8, '', { ...HUD_STYLE, fontSize: '14px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
 
-  // Poderes: orbitan alrededor del boton de accion.
+  // Poderes: cuatro huecos fijos, cada uno con su poder (el principal grande en la esquina y tres orbitando). Mientras espera, el boton
+  // se apaga y muestra el nombre y los segundos que faltan.
   const powerObjects: Phaser.GameObjects.GameObject[] = []
-  // Boton y texto de cada poder y su opacidad en reposo (mas apagado mientras espera).
-  const powerViews: { style: JumpStyle; label: string; button: Phaser.GameObjects.Arc; text: Phaser.GameObjects.Text }[] = []
-  const powerRest: Partial<Record<JumpStyle, number>> = {}
-  POWERS.forEach(({ style, label, angle }) => {
+  interface PowerSlot {
+    button: Phaser.GameObjects.Arc
+    text: Phaser.GameObjects.Text
+    main: boolean
+    style: JumpStyle
+    rest: number
+  }
+  const slots: PowerSlot[] = []
+  const labelOf = (style: JumpStyle): string => POWERS.find((power) => power.style === style)?.label ?? style
+  SLOT_ANGLES.forEach((angle, i) => {
+    const main = angle === 0
     const rad = Phaser.Math.DegToRad(angle)
-    const x = px + POWER_ORBIT_RADIUS * Math.cos(rad)
-    const y = py - POWER_ORBIT_RADIUS * Math.sin(rad)
-    const button = makeButton(x, y, POWER_SATELLITE_RADIUS, () => options.onPower(style), () => powerRest[style] ?? POWER_REST_ALPHA)
-    const text = scene.add.text(x, y, label, { ...HUD_STYLE, fontSize: '11px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1).setAlpha(0.8)
-    powerObjects.push(button, text)
-    powerViews.push({ style, label, button, text })
+    const x = main ? px : px + POWER_ORBIT_RADIUS * Math.cos(rad)
+    const y = main ? py : py - POWER_ORBIT_RADIUS * Math.sin(rad)
+    const slot: PowerSlot = {
+      button: makeButton(x, y, main ? POWER_RADIUS : POWER_SATELLITE_RADIUS, () => options.onPower(POWERS[i].style), () => slots[i]?.rest ?? POWER_REST_ALPHA),
+      text: scene.add.text(x, y, '', { ...HUD_STYLE, fontSize: main ? '13px' : '10px', align: 'center' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1).setAlpha(0.8),
+      main,
+      style: POWERS[i].style,
+      rest: POWER_REST_ALPHA,
+    }
+    slots.push(slot)
+    powerObjects.push(slot.button, slot.text)
   })
 
   let actionShown = false
 
   return {
     refresh(view, ultiReady, cooldowns) {
-      powerViews.forEach(({ style, label, button, text }) => {
+      const order = POWERS.map((power) => power.style)
+      slots.forEach((slot, i) => {
+        const style = order[i]
         const left = cooldowns[style] ?? 0
-        const rest = left > 0 ? POWER_REST_ALPHA * 0.5 : POWER_REST_ALPHA
-        text.setText(left > 0 ? String(Math.ceil(left / 1000)) : label)
-        if (powerRest[style] !== rest) {
-          powerRest[style] = rest
-          button.setAlpha(rest)
-        }
+        slot.style = style
+        slot.rest = left > 0 ? POWER_REST_ALPHA * 0.5 : POWER_REST_ALPHA
+        slot.button.setAlpha(slot.rest)
+        slot.text.setText(left > 0 ? `${labelOf(style)}\n${Math.ceil(left / 1000)}` : labelOf(style))
       })
       if (ultiReady !== ultiShown) {
         ultiShown = ultiReady
