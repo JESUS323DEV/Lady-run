@@ -133,7 +133,7 @@ export default class LayeredScenery implements Scenery {
           extra.depth,
           extra.speed,
           (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1),
-          extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y }],
+          extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y, overlap: extra.overlap }],
           extra.lift,
         ),
       ),

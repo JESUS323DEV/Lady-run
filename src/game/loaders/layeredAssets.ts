@@ -26,6 +26,11 @@ import cityFarLightsUrl from '../assets/city/capas-nuevas/ciudadela-luces.png'
 import cityStreet3Url from '../assets/city/capas-nuevas/calle-3.png'
 import { loadBirdAssets } from './birdAssets'
 import cityGroundUrl from '../assets/city/capas-nuevas/suelo.png'
+import meadowRangeUrl from '../assets/meadow-layers/cordillera.png'
+import meadowSnowyUrl from '../assets/meadow-layers/nevadas.png'
+import meadowVillageUrl from '../assets/meadow-layers/aldea.png'
+import meadowRiverUrl from '../assets/meadow-layers/rio-provisional.png'
+import meadowGroundUrl from '../assets/meadow-layers/suelo.png'
 
 export const SKY_TEXTURE = 'layered-sky'
 export const CLOUDS_TEXTURE = 'layered-clouds'
@@ -87,13 +92,15 @@ export interface ExtraLayer {
   nightLights?: NightLights
   // Opacidad maxima de esas luces, si no es la de la capa (la oscuridad de la noche las apaga, y asi destacan mas).
   lightsAlpha?: number
+  // Px de pantalla que se mete la imagen siguiente por debajo de la de la capa, si la capa alterna varias imagenes.
+  overlap?: number
   // Opacidad (0 a 1): bajarla mezcla la capa con el cielo y da la bruma de lejania sin dibujarla.
   alpha?: number
   // Imagenes que van antes de la de la capa en su ciclo (la muralla de entrada antes de la ciudadela).
   intro?: Alternate[]
 }
 
-export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'ciudad-capas'
+export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'pradera-capas' | 'ciudad-capas'
 
 // La fortaleza (muralla entre dos torres grandes): guardada y lista para usarse, pero fuera del ciclo
 // de calles de la ciudad por capas por ahora. Para activarla, añadirla a `alternates` de
@@ -107,6 +114,38 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
   'minas-bosque': { texture: 'landscape-mines-forest', url: minesForestUrl, horizon: 194, footY: 335 },
   'minas-nevadas': { texture: 'landscape-mines-snow', url: minesSnowUrl, horizon: 203, footY: 335 },
   pradera: { texture: 'landscape-meadow', url: meadowUrl, horizon: 284, footY: 345 },
+  // Prueba de parallax de la pradera: la plataforma de tierra es la imagen principal (velocidad del suelo,
+  // sus 120 px de alto ya apoyan en el fondo de la pantalla con y 0) y detras van dos cordilleras que se
+  // alternan en bucle, lentas. Las cordilleras se suben 20 px (y -20) y su pradera verde acaba en la fila
+  // 332 de 440, lejos de la tierra (empieza en la 381): el hueco de unos 50 px es para el rio. Sus bordes estan fundidos
+  // 120 px (72 de pantalla) y se solapan esos 72 px. Los arbustos van entre el rio y la tierra.
+  'pradera-capas': {
+    texture: 'meadow-layers-ground',
+    url: meadowGroundUrl,
+    y: 0,
+    horizon: 191,
+    footY: 345,
+    extraLayers: [
+      // Rio provisional: una banda azul plana (filas 332 a 391 de 440) que ocupa el hueco entre las montanas y la
+      // tierra hasta que haya un rio dibujado. Se sustituye por su imagen cuando exista.
+      { texture: 'meadow-layers-river', url: meadowRiverUrl, speed: 120, depth: 0.9, y: 0 },
+      // Aldea con molinos en la falda de las montanas: su base (fila 565 de 732, 340 de 440) se sube 8 px para que
+      // acabe en la 332, donde empieza el rio, que la tapa por debajo. Sola en su ciclo (intro vacio la monta como
+      // tira sin estirarla) y con los bordes fundidos 72 px de pantalla.
+      { texture: 'meadow-layers-village', url: meadowVillageUrl, speed: 40, depth: 0.85, lift: 0.05, y: -8, overlap: 72, intro: [] },
+      {
+        texture: 'meadow-layers-snowy',
+        url: meadowSnowyUrl,
+        speed: 12,
+        depth: 0.8,
+        lift: 0.03,
+        alpha: 0.85,
+        y: -20,
+        overlap: 72,
+        intro: [{ texture: 'meadow-layers-range', url: meadowRangeUrl, y: -20, overlap: 72 }],
+      },
+    ],
+  },
   // Prueba de parallax con tres capas: la ciudad lejana (lenta), las casas y el suelo, que va por
   // delante de las casas y se baja 42 px para que su hierba tape la base de los edificios.
   'ciudad-capas': {

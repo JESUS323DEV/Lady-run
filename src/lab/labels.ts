@@ -27,6 +27,7 @@ export const SCENERY_LABELS: Labels<SceneryName> = {
   'minas-bosque': 'Minas del bosque',
   'minas-nevadas': 'Minas nevadas',
   pradera: 'Pradera del río',
+  'pradera-capas': 'Pradera por capas (prueba)',
   'ciudad-capas': 'Ciudad por capas (prueba)',
 }
 

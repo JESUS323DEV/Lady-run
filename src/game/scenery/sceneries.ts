@@ -39,6 +39,7 @@ export const SCENERIES: Record<SceneryName, SceneryDef> = {
   'minas-bosque': layered('minas-bosque', 'minas'),
   'minas-nevadas': layered('minas-nevadas', 'minas'),
   pradera: layered('pradera', 'pradera'),
+  'pradera-capas': layered('pradera-capas', 'pradera'),
   'ciudad-capas': layered('ciudad-capas', 'ciudad'),
 }
 
