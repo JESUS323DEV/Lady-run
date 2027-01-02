@@ -25,8 +25,8 @@ export const POWER_DROP_PX = 18
 // Tipo de cada poder: terrestre (solo desde el suelo), aereo (solo desde el aire, tras el salto normal o el doble, sin gastar el doble salto) o hibrido (en ambos sitios).
 export type PowerKind = 'terrestre' | 'aereo' | 'hibrido'
 export const POWER_KIND: Partial<Record<JumpStyle, PowerKind>> = {
-  barril: 'terrestre',
-  giro: 'terrestre',
+  barril: 'hibrido',
+  giro: 'hibrido',
   rodada: 'terrestre',
   picado: 'aereo',
 }

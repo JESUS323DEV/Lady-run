@@ -126,7 +126,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   // Poder en marcha (null: ninguno) y ms de partida en que empezo.
   let power: { style: JumpStyle; at: number } | null = null
   // Poder aereo en marcha: estilo y si ya esta en la fase de caida en picado.
-  let airPower: { style: JumpStyle; diving: boolean } | null = null
+  let airPower: { style: JumpStyle; diving: boolean; at: number } | null = null
   // Ms de partida en que Lady recibio un golpe en el suelo (null: no esta con la reaccion de dolor).
   let hurtAt: number | null = null
   let obstacles: Obstacle[] = []
@@ -224,6 +224,11 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   // Fotograma del salto: el primer y el ultimo fotograma del estilo normal son la agachada y el aterrizaje, y los de en medio siguen la
   // velocidad vertical, de subida a caida (el doble salto, al subir otra vez, repite los de subida). Con un poder aereo, el del picado.
   const jumpFrame = (): { style: JumpStyle; frame: number } => {
+    if (airPower && POWER_KIND[airPower.style] === 'hibrido') {
+      // Hibrido en el aire: su animacion completa repartida en POWER_MS, mientras sigue el salto.
+      const frames = LADY_JUMP_STYLES[airPower.style].frames
+      return { style: airPower.style, frame: Math.min(frames - 1, Math.floor(((elapsed - airPower.at) / POWER_MS) * frames)) }
+    }
     if (airPower) {
       // Subida: los tres primeros fotogramas segun la velocidad; caida: los tres ultimos segun la altura que queda.
       if (!airPower.diving) return { style: airPower.style, frame: Math.min(2, Math.floor((1 - velocity / POWER_AIR_IMPULSE) * 3)) }
@@ -400,8 +405,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
           throwObstacle: (x) => addObstacle('terrestre', 0, x),
           onComplete: () => finish('Fase 1 superada') })
       }
-      if (mode === 'jefe') {
+      if (mode !== 'fase1') {
         combat = createCombat(scene, {
+          withEnemy: mode === 'jefe',
           ladyX,
           groundY,
           depth: depth - 0.1,
@@ -482,8 +488,10 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       if (!grounded) {
         // Desde el aire (tras el salto normal o el doble): solo los aereos o hibridos. No gasta el doble salto.
         if (kind === 'terrestre') return
-        velocity = POWER_AIR_IMPULSE
-        airPower = { style, diving: false }
+        // Aereo: impulso hacia arriba. Hibrido: se queda a su altura y empieza a caer al acabar la animacion.
+        const hybrid = kind === 'hibrido'
+        airPower = { style, diving: false, at: elapsed }
+        velocity = hybrid ? 0 : POWER_AIR_IMPULSE
         showJumpPose()
         return
       }
@@ -546,8 +554,18 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       if (!grounded) {
         velocity -= GRAVITY * dt
         if (airPower) {
-          if (velocity <= 0) airPower.diving = true
-          if (airPower.diving) velocity = Math.min(velocity, -POWER_DIVE_SPEED)
+          if (POWER_KIND[airPower.style] === 'hibrido') {
+            // El hibrido gira a su altura (sin caer) y, al acabar empieza a caer.
+            velocity = 0
+            if (elapsed - airPower.at >= POWER_MS) {
+              velocity = 0
+              airPower = null
+              shownPose = ''
+            }
+          } else {
+            if (velocity <= 0) airPower.diving = true
+            if (airPower.diving) velocity = Math.min(velocity, -POWER_DIVE_SPEED)
+          }
         }
         height += velocity * dt
         if (height <= 0) land()

@@ -36,6 +36,8 @@ interface CombatOptions {
   throwObstacle(x: number, category: ObstacleCategory): void
   destroyObstacle(target: CombatTarget): void
   onDefeated(): void
+  // Con false solo hay huesos (sin enemigo, barra de vida ni fin de fase): el modo libre.
+  withEnemy: boolean
 }
 
 export interface Combat {
@@ -103,7 +105,7 @@ interface Bone {
 // Prueba de la fase del jefe: Muna entra y sale de la pantalla lanzando obstaculos, y Lady lo ataca
 // con huesos. El hueso destruye los obstaculos que toca y le quita vida al enemigo mientras esta a la vista.
 export function createCombat(scene: Phaser.Scene, options: CombatOptions): Combat {
-  const { ladyX, groundY, depth } = options
+  const { ladyX, groundY, depth, withEnemy } = options
   const width = scene.scale.width
 
   canvasTexture(scene, BONE_KEY, 40, 16, (ctx) => {
@@ -137,6 +139,7 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
   const barFill = scene.add.rectangle(width / 2 - BAR_WIDTH / 2, 50, BAR_WIDTH, BAR_HEIGHT, 0xd84a4a).setOrigin(0, 0.5).setDepth(HUD_DEPTH + 1)
   const enemyText = scene.add.text(width / 2, 22, '', { ...HUD_STYLE, fontSize: '18px' }).setOrigin(0.5, 0).setDepth(HUD_DEPTH)
   const boneText = scene.add.text(16, 44, '', { ...HUD_STYLE, fontSize: '18px' }).setOrigin(0, 0).setDepth(HUD_DEPTH)
+  ;[barBack, barFill, enemyText, boneText].forEach((item) => item.setVisible(withEnemy))
 
   let hp = ENEMY_HP
   let charges = BONE_MAX_CHARGES
@@ -285,7 +288,7 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
         rechargeTimer = BONE_RECHARGE_MS
         if (charges < BONE_MAX_CHARGES) charges += 1
       }
-      updateEnemy(ms)
+      if (withEnemy) updateEnemy(ms)
       updateBones(ms / 1000)
       updateHud()
       if (hp <= 0) {
