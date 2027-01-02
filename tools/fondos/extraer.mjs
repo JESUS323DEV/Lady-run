@@ -10,6 +10,8 @@
 //               copia de la hoja con cada elemento enmarcado y numerado, para revisarla a ojo.
 // --union=N     los trozos separados por hasta N pixeles cuentan como un solo elemento (por defecto 0)
 // --minimo=N    descarta los elementos con menos de N pixeles (por defecto 4)
+// --alfa=N      con fondo transparente, ignora los pixeles con alfa menor o igual que N (0 a 255, por defecto 0).
+//               Sirve cuando hay ruido casi invisible entre sprites que los une; esos pixeles se pierden en el recorte.
 // --nombres     nombres de los archivos, en el orden de la seleccion (sin .png)
 // --prefijo     si no hay nombres, los archivos se llaman <prefijo>-<numero>
 // --limpiar     si el fondo es magenta, quita el tinte rosa del borde (mismo proceso que preparar.mjs)
@@ -41,7 +43,7 @@ if (!entrada) salirConError('Uso: node tools/fondos/extraer.mjs <hoja.png> --lis
 if (extname(entrada).toLowerCase() !== '.png') salirConError('Solo se admite PNG. Convierte antes la imagen con ffmpeg.')
 
 const imagen = leerPng(readFileSync(entrada))
-const fondo = detectarFondo(imagen)
+const fondo = detectarFondo(imagen, 12, Number(opcion('alfa') ?? 0))
 if (!fondo) salirConError('No se reconoce el fondo: las esquinas no son transparentes, magenta ni de un mismo color plano.', 2)
 const union = Number(opcion('union') ?? 0)
 const minimo = Number(opcion('minimo') ?? 4)

@@ -6,10 +6,12 @@
 //   alfa     esquinas transparentes: fondo = alfa 0
 //   magenta  esquinas magenta del generador de imagenes
 //   color    esquinas de un mismo color plano: fondo = ese color con tolerancia
-export function detectarFondo({ ancho, alto, pixeles }, tolerancia = 12) {
+// `umbralAlfa`: con fondo transparente, los pixeles con alfa igual o menor cuentan como fondo (para ignorar
+// el ruido casi invisible que dejan algunos generadores entre sprites y que los une).
+export function detectarFondo({ ancho, alto, pixeles }, tolerancia = 12, umbralAlfa = 0) {
   const esquinas = [0, ancho - 1, (alto - 1) * ancho, alto * ancho - 1].map((i) => i * 4)
   const transparentes = esquinas.filter((o) => pixeles[o + 3] === 0).length
-  if (transparentes >= 3) return { tipo: 'alfa', esFondo: (p, i) => p[i * 4 + 3] === 0 }
+  if (transparentes >= 3) return { tipo: 'alfa', esFondo: (p, i) => p[i * 4 + 3] <= umbralAlfa }
   const magenta = (p, o) => p[o] >= 185 && p[o + 2] >= 165 && p[o + 1] <= 125
   if (esquinas.filter((o) => magenta(pixeles, o)).length >= 3) {
     return { tipo: 'magenta', esFondo: (p, i) => p[i * 4 + 3] === 0 || magenta(p, i * 4) }
