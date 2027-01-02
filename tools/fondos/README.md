@@ -55,6 +55,7 @@ Corta la hoja de aves (tres especies en filas, 24 dibujos por fila: parado 4, ca
 
 - `comparar.mjs`: diferencia entre dos imagenes alineadas, en un PNG transparente (skill `comparar-imagenes`).
 - `extraer.mjs`: recorta los sprites sueltos de una hoja en PNG independientes; usa `componentes.mjs` y `fondo.mjs` (skill `extraer-assets`).
+- `generar-rio.mjs`: genera la textura de un rio en pixel art (agua con degradado, rayas de corriente y destellos, sin costura por los lados). El de la pradera, `src/game/assets/agua/rio-pradera.png`, salio con `node tools/fondos/generar-rio.mjs <salida.png>` (semilla 7, filas 676 a 796, celda 5, colores por defecto); otra semilla o colores dan otros rios.
 - `aves.mjs`, `contorno.mjs`, `ventanas.mjs`, `regenerar-luces.mjs`: ver la cabecera de cada archivo.
 
 Fuera de esta carpeta: `tools/inventario/inventario.mjs` (skill `inventario-assets`) y `tools/recuperar/dependencias.mjs` (skill `recuperar-modulo`).

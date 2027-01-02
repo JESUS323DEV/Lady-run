@@ -34,7 +34,7 @@ import meadowBushesUrl from '../assets/meadow-layers/arbustos.png'
 import meadowVineyardUrl from '../assets/meadow-layers/vinedo.png'
 import meadowPostsUrl from '../assets/meadow-layers/postes.png'
 import meadowPostsLightsUrl from '../assets/meadow-layers/postes-luces.png'
-import meadowRiverUrl from '../assets/meadow-layers/rio-provisional.png'
+import meadowRiverUrl from '../assets/agua/rio-pradera.png'
 import meadowGroundUrl from '../assets/meadow-layers/suelo.png'
 
 export const SKY_TEXTURE = 'layered-sky'
@@ -134,9 +134,10 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     horizon: 191,
     footY: 345,
     extraLayers: [
-      // Rio provisional: una banda azul plana (filas 332 a 391 de 440) que ocupa el hueco entre las montanas y la
-      // tierra hasta que haya un rio dibujado. Se sustituye por su imagen cuando exista.
-      { texture: 'meadow-layers-river', url: meadowRiverUrl, speed: 120, depth: 0.9, y: 0 },
+      // Rio generado por codigo (tools/fondos/generar-rio.mjs, semilla 7, guardado para reutilizar en assets/agua/rio-pradera.png): agua con degradado, sombra bajo la orilla lejana, rayas
+      // de corriente y destellos, en las filas 332 a 391 de 440 (ocupa el hueco entre las montanas y la tierra, que lo tapa por
+      // debajo). Encadena por los lados. Va mas despacio que la tierra (50 frente a 120) para que parezca que corre.
+      { texture: 'meadow-layers-river', url: meadowRiverUrl, speed: 50, depth: 0.9, y: 0 },
       // Postes con faroles en la orilla lejana, al pie del rio (donde estuvieron los arboles): el poste de dos faroles y el forjado,
       // apagados (de la hoja de faroles apagados) y reducidos a 0.38 (unos 70 px de alto) en un lienzo de 1755x896, con la base en la fila 680 (334 de 440) para que el rio, que
       // empieza en la 332, tape 2 px del pie. Salen de 2 en 2 (los dos del lienzo, que se repite cada pantalla). Van por delante de la
