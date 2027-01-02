@@ -1,11 +1,24 @@
+import type { JumpStyle } from '../loaders/ladyAssets'
+
 // Constantes del prototipo de Modo Libre, copiadas del juego original (RunnerScreen.jsx) y
 // multiplicadas por 2: la pista del original mide 220 px de alto y el lienzo del 2.0, 440. Asi las
 // distancias, velocidades y la gravedad se sienten igual. Los comentarios dan el valor original.
 
-// Salto (px/s y px/s2). Original: gravedad 2200, 1er salto 650, 2o salto 780.
+// Salto (px/s y px/s2). Original: gravedad 2200, 1er salto 650, 2o salto 780. El 2.0 baja el 2o salto a 500 (x2): es un impulso corto que
+// alarga el vuelo para esquivar varios terrestres seguidos, y si se da cerca de la cima sube hasta la altura de los aereos (170) y se pueden comer.
 export const GRAVITY = 4400
 export const JUMP_SINGLE = 1300
-export const JUMP_DOUBLE = 1560
+export const JUMP_DOUBLE = 1000
+// Animacion del salto. Un toque: los fotogramas intermedios del estilo normal siguen la velocidad vertical (de subida a caida) y el ultimo
+// sale al caer a menos de POSE_TOUCH_HEIGHT del suelo. Doble salto: el estilo de DOUBLE_JUMP_STYLE se reproduce entero en FLIP_MS.
+// El estilo del doble salto se elige en el laboratorio (pestaña Jugar); 'alternar' usa uno distinto en cada doble salto, en orden.
+export const POSE_TOUCH_HEIGHT = 28
+export const FLIP_MS = 420
+export const DOUBLE_JUMP_STYLES: readonly JumpStyle[] = ['voltereta', 'barril', 'giro', 'picado']
+export type DoubleJumpChoice = 'voltereta' | 'barril' | 'giro' | 'picado' | 'alternar'
+export const DEFAULT_DOUBLE_JUMP: DoubleJumpChoice = 'alternar'
+export const isDoubleJumpChoice = (value: unknown): value is DoubleJumpChoice =>
+  value === 'voltereta' || value === 'barril' || value === 'giro' || value === 'picado' || value === 'alternar'
 
 // Velocidad de la carrera (px/s). Original: tramos de 280, 320, 380 y 440; despues +20 cada 10 s hasta 700.
 export const SPEED_TIERS = [560, 640, 760, 880]

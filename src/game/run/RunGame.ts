@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { LADY_RUN_ANIM } from '../animations/ladyAnimations'
-import { LADY_JUMP_FRAME } from '../loaders/ladyAssets'
+import { LADY_JUMP_STYLES, type JumpStyle } from '../loaders/ladyAssets'
 import { createObstacleSprite } from '../obstacles/obstacleSprite'
 import { obstacleIdsFor, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleCategory } from '../obstacles/types'
@@ -11,6 +11,11 @@ import {
   HIT_INVULN_MS,
   JUMP_DOUBLE,
   JUMP_SINGLE,
+  DEFAULT_DOUBLE_JUMP,
+  DOUBLE_JUMP_STYLES,
+  type DoubleJumpChoice,
+  FLIP_MS,
+  POSE_TOUCH_HEIGHT,
   LADY_HIT,
   MAX_LIVES,
   OBSTACLE_SCALE,
@@ -49,6 +54,8 @@ export interface RunGame {
   readonly over: boolean
   // Hay una partida en marcha (modo libre, fase 1 o jefe).
   readonly active: boolean
+  // Estilo del doble salto (o 'alternar': uno distinto cada vez).
+  setDoubleJump(choice: DoubleJumpChoice): void
   // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
   setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
@@ -109,6 +116,13 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   let velocity = 0
   let grounded = true
   let doubleUsed = false
+  // Ms de partida en que se dio el doble salto (para la voltereta) y pose de salto que se muestra (-1: ninguna).
+  let doubleAt = 0
+  // Estilo del doble salto elegido en el laboratorio, el que se esta reproduciendo y cuantos dobles saltos van (para alternar).
+  let doubleChoice: DoubleJumpChoice = DEFAULT_DOUBLE_JUMP
+  let doubleStyle: JumpStyle = 'voltereta'
+  let doubleCount = 0
+  let shownPose = ''
   let obstacles: Obstacle[] = []
   let groundShift = 0
   let hud: { stats: Phaser.GameObjects.Text; lives: Phaser.GameObjects.Text } | null = null
@@ -136,7 +150,30 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     velocity = 0
     grounded = true
     doubleUsed = false
+    shownPose = ''
     lady.play(LADY_RUN_ANIM)
+  }
+
+  // Fotograma del salto: el estilo del doble salto durante FLIP_MS (repartido en el tiempo) y, si no, el normal: el primer y el ultimo
+  // fotograma son la agachada y el aterrizaje, y los de en medio siguen la velocidad vertical, de subida a caida.
+  const jumpFrame = (): { style: JumpStyle; frame: number } => {
+    if (doubleUsed && elapsed - doubleAt < FLIP_MS) {
+      const frames = LADY_JUMP_STYLES[doubleStyle].frames
+      return { style: doubleStyle, frame: Math.min(frames - 1, Math.floor(((elapsed - doubleAt) / FLIP_MS) * frames)) }
+    }
+    const frames = LADY_JUMP_STYLES.normal.frames
+    if (velocity < 0 && height < POSE_TOUCH_HEIGHT) return { style: 'normal', frame: frames - 1 }
+    const air = frames - 2
+    const progress = Math.min(1, Math.max(0, (JUMP_SINGLE - velocity) / (2 * JUMP_SINGLE)))
+    return { style: 'normal', frame: 1 + Math.min(air - 1, Math.floor(progress * air)) }
+  }
+
+  const showJumpPose = () => {
+    const { style, frame } = jumpFrame()
+    const id = `${style}:${frame}`
+    if (id === shownPose) return
+    shownPose = id
+    lady.setTexture(LADY_JUMP_STYLES[style].key, frame)
   }
 
   const pickId = (category: 'terrestre' | 'aereo'): ObstacleId | null => {
@@ -259,9 +296,12 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       doubleUsed = false
       velocity = JUMP_SINGLE
       lady.stop()
-      lady.setFrame(LADY_JUMP_FRAME)
+      showJumpPose()
     } else if (!doubleUsed) {
       doubleUsed = true
+      doubleAt = elapsed
+      doubleStyle = doubleChoice === 'alternar' ? DOUBLE_JUMP_STYLES[doubleCount % DOUBLE_JUMP_STYLES.length] : doubleChoice
+      doubleCount += 1
       velocity = JUMP_DOUBLE
     }
   }
@@ -355,6 +395,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     get active() {
       return active
     },
+    setDoubleJump(choice) {
+      doubleChoice = choice
+    },
     setGroundShift(pixels) {
       groundShift = pixels
     },
@@ -408,6 +451,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         velocity -= GRAVITY * dt
         height += velocity * dt
         if (height <= 0) land()
+        else showJumpPose()
         lady.setY(groundY - height)
       }
 

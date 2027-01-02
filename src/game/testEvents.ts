@@ -3,7 +3,7 @@ import type { SceneryName } from './scenery/sceneries'
 import type { TimeName, WeatherName } from './scenery/ambiences'
 import type { ObstacleId } from './obstacles/registry'
 import type { ObstacleSettings } from './obstacles/types'
-import type { RunMode } from './run/config'
+import type { DoubleJumpChoice, RunMode } from './run/config'
 
 // Eventos que usan los controles de prueba (React) para hablar con la escena (Phaser).
 export interface LadyEventNames {
@@ -17,6 +17,7 @@ export interface LadyEventNames {
   readonly OBSTACLE_SETTINGS: 'lady:obstacle-settings'
   readonly RUN_START: 'lady:run-start'
   readonly RUN_STOP: 'lady:run-stop'
+  readonly DOUBLE_JUMP: 'lady:double-jump'
 }
 
 export const LADY_EVENTS: LadyEventNames = {
@@ -30,6 +31,7 @@ export const LADY_EVENTS: LadyEventNames = {
   OBSTACLE_SETTINGS: 'lady:obstacle-settings',
   RUN_START: 'lady:run-start',
   RUN_STOP: 'lady:run-stop',
+  DOUBLE_JUMP: 'lady:double-jump',
 }
 
 // Argumentos que lleva cada evento. Phaser tipa los suyos como any; estas funciones fijan los
@@ -45,6 +47,7 @@ export interface LadyEventArgs {
   'lady:obstacle-settings': [settings: ObstacleSettings]
   'lady:run-start': [mode: RunMode]
   'lady:run-stop': []
+  'lady:double-jump': [choice: DoubleJumpChoice]
 }
 
 export type LadyEventName = keyof LadyEventArgs

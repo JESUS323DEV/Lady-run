@@ -1,8 +1,12 @@
 import type { PanelProps } from '../sections'
+import ChoiceGroup from '../components/ChoiceGroup'
+import { DOUBLE_JUMP_OPTIONS } from '../labels'
 
 // Prototipos de partida: Modo Libre (obstaculos al azar) y las fases del Historia.
 export default function RunPanel({ lab }: PanelProps) {
   return (
+    <>
+    <ChoiceGroup label="Doble salto (prueba)" options={DOUBLE_JUMP_OPTIONS} value={lab.doubleJump} onChange={lab.changeDoubleJump} />
     <div className="lab-field">
       <span className="lab-field-label">Modo Libre (prototipo)</span>
       <div className="lab-playback-buttons">
@@ -40,5 +44,6 @@ export default function RunPanel({ lab }: PanelProps) {
         Hueso (o W, o X): destruyen obstáculos y le quitan vida.
       </p>
     </div>
+    </>
   )
 }

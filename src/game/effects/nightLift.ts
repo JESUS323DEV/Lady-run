@@ -66,6 +66,8 @@ export function createNightLift(scene: Phaser.Scene, options: NightLiftOptions =
         copy.setVisible(visible)
         halo.setVisible(visible && c.haloOpacity > 0)
         if (!visible) return
+        // La copia sigue tambien la hoja del sprite (Lady cambia entre la de carrera y la de salto).
+        if (copy.texture.key !== sprite.texture.key) copy.setTexture(sprite.texture.key)
         copy.setPosition(sprite.x, sprite.y).setFrame(sprite.frame.name)
           .setFlipX(sprite.flipX).setScale(sprite.scaleX, sprite.scaleY).setAlpha(level)
         halo.setPosition(sprite.x, sprite.y - height / 2).setAlpha(c.haloOpacity * level)
