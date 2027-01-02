@@ -5,12 +5,11 @@ import { LADY_JUMP_FRAME, MUNA_RUN_SHEET } from '../loaders/ladyAssets'
 import type { ObstacleCategory } from '../obstacles/types'
 import { obstacleBox, overlaps, type Box } from './boxes'
 import {
-  BONE_COOLDOWN_MS,
+  BONE_BURST,
+  BONE_BURST_GAP_MS,
   BONE_DAMAGE,
   BONE_HIT,
   BONE_LAUNCH_HEIGHT,
-  BONE_MAX_CHARGES,
-  BONE_RECHARGE_MS,
   BONE_SPEED,
   ENEMY_AERIAL_CHANCE,
   ENEMY_FIRST_DELAY_MS,
@@ -32,6 +31,8 @@ interface CombatOptions {
   depth: number
   // Altura de los pies de Lady sobre el suelo en este instante.
   ladyHeight(): number
+  // Espera hasta volver a lanzar la rafaga (cambia con las mejoras).
+  boneCooldownMs(): number
   obstacles(): CombatTarget[]
   throwObstacle(x: number, category: ObstacleCategory): void
   destroyObstacle(target: CombatTarget): void
@@ -42,7 +43,8 @@ interface CombatOptions {
 
 export interface Combat {
   reset(): void
-  readonly charges: number
+  // Ms que faltan para poder volver a usar el poder (0: listo).
+  readonly cooldownLeft: number
   fire(): void
   // Quita los huesos que estan entre esas dos x (los destruye la ulti).
   clearBonesIn(left: number, right: number): void
@@ -144,9 +146,10 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
   ;[barBack, barFill, enemyText, boneText].forEach((item) => item.setVisible(withEnemy))
 
   let hp = ENEMY_HP
-  let charges = BONE_MAX_CHARGES
-  let rechargeTimer = BONE_RECHARGE_MS
-  let cooldownUntil = 0
+  // Huesos que quedan por lanzar de la rafaga en curso, instante (clock) del siguiente y espera restante.
+  let burstLeft = 0
+  let nextBoneAt = 0
+  let cooldownLeft = 0
   let clock = 0
   let hitFlashUntil = 0
   let throwPoseUntil = 0
@@ -248,15 +251,14 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
   const updateHud = () => {
     barFill.setScale(hp / ENEMY_HP, 1)
     enemyText.setText(`Muna ${hp}/${ENEMY_HP}`)
-    boneText.setText(`Huesos ${charges}/${BONE_MAX_CHARGES}`)
+    boneText.setText(cooldownLeft > 0 ? `Hueso ${Math.ceil(cooldownLeft / 1000)} s` : 'Hueso listo')
   }
 
   const reset = () => {
     clearBones()
     hp = ENEMY_HP
-    charges = BONE_MAX_CHARGES
-    rechargeTimer = BONE_RECHARGE_MS
-    cooldownUntil = 0
+    burstLeft = 0
+    cooldownLeft = 0
     hitFlashUntil = 0
     throwPoseUntil = 0
     defeated = false
@@ -270,8 +272,8 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
 
   return {
     reset,
-    get charges() {
-      return charges
+    get cooldownLeft() {
+      return cooldownLeft
     },
     clearBonesIn(left, right) {
       bones = bones.filter((bone) => {
@@ -281,21 +283,22 @@ export function createCombat(scene: Phaser.Scene, options: CombatOptions): Comba
       })
     },
     fire() {
-      if (defeated || charges <= 0 || clock < cooldownUntil) return
-      charges -= 1
-      cooldownUntil = clock + BONE_COOLDOWN_MS
-      const sprite = scene.add
-        .image(ladyX + 60, groundY - options.ladyHeight() - BONE_LAUNCH_HEIGHT, BONE_KEY)
-        .setDepth(depth + 0.2)
-      bones.push({ sprite })
+      if (defeated || burstLeft > 0 || cooldownLeft > 0) return
+      burstLeft = BONE_BURST
+      nextBoneAt = clock
+      cooldownLeft = options.boneCooldownMs()
     },
     update(ms) {
       if (defeated) return
       clock += ms
-      rechargeTimer -= ms
-      if (rechargeTimer <= 0) {
-        rechargeTimer = BONE_RECHARGE_MS
-        if (charges < BONE_MAX_CHARGES) charges += 1
+      cooldownLeft = Math.max(0, cooldownLeft - ms)
+      if (burstLeft > 0 && clock >= nextBoneAt) {
+        burstLeft -= 1
+        nextBoneAt = clock + BONE_BURST_GAP_MS
+        const sprite = scene.add
+          .image(ladyX + 60, groundY - options.ladyHeight() - BONE_LAUNCH_HEIGHT, BONE_KEY)
+          .setDepth(depth + 0.2)
+        bones.push({ sprite })
       }
       if (withEnemy) updateEnemy(ms)
       updateBones(ms / 1000)

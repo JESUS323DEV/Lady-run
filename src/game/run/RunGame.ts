@@ -21,6 +21,7 @@ import {
   ULTI_BAR_HEIGHT,
   ULTI_BAR_WIDTH,
   ULTI_BAR_Y,
+  BONE_BURST,
   ULTI_ABSORB_DIST,
   ULTI_CHARGE_MS,
   ULTI_MAX,
@@ -56,6 +57,7 @@ import { createCombat, type Combat } from './combat'
 import { createPhaseOne, type PhaseOne } from './phaseOne'
 import { HUD_DEPTH, HUD_STYLE } from './hud'
 import { createSpawner, speedAt, tierAt } from './spawner'
+import { cooldownMs, isPowerStyle, POWER_STYLES, type AbilityId } from './abilities'
 import { ULTIS, type UltiContext, type UltiDef, type UltiId } from './ultis'
 import { createTouchControls, type ActionView, type TouchControls } from './touchControls'
 
@@ -77,6 +79,8 @@ export interface RunGame {
   useUlti(): void
   // Ulti que se usa (la eligen las pruebas del laboratorio).
   setUlti(id: UltiId): void
+  // Nivel de mejora de una habilidad (reduce su espera, con tope).
+  setAbilityLevel(id: AbilityId, level: number): void
   // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
   setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
@@ -167,6 +171,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     ultiCharge?.ring.destroy()
     ultiCharge = null
   }
+  // Nivel de mejora de cada habilidad (baja su espera, con tope; ver abilities.ts) y ms de partida en que puede volver a usarse cada poder.
+  const abilityLevels: Record<AbilityId, number> = { barril: 0, giro: 0, picado: 0, rodada: 0, hueso: 0 }
+  const powerReadyAt: Partial<Record<JumpStyle, number>> = {}
   let ultiId: UltiId = 'picado'
   const baseScale = lady.scaleX
   const addUlti = () => {
@@ -455,7 +462,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   // Lo que muestra el satelite de accion segun el modo.
   const actionView = (): ActionView | null => {
     if (phaseOne) return { label: 'Golpe', count: String(phaseOne.energy), enabled: phaseOne.canTap && phaseOne.energy > 0 }
-    if (combat) return { label: 'Hueso', count: String(combat.charges), enabled: combat.charges > 0 }
+    if (combat) return { label: 'Hueso', count: combat.cooldownLeft > 0 ? String(Math.ceil(combat.cooldownLeft / 1000)) : `x${BONE_BURST}`, enabled: combat.cooldownLeft <= 0 }
     return null
   }
 
@@ -482,6 +489,15 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     finish('Perdiste')
   }
 
+  // Ms que faltan para volver a usar cada poder (0: listo).
+  const powerCooldowns = (): Partial<Record<JumpStyle, number>> => {
+    const left: Partial<Record<JumpStyle, number>> = {}
+    POWER_STYLES.forEach((style) => {
+      left[style] = Math.max(0, (powerReadyAt[style] ?? 0) - elapsed)
+    })
+    return left
+  }
+
   const updateHud = () => {
     if (!hud) return
     const score = Math.floor(scoreTime * POINTS_PER_SECOND)
@@ -499,6 +515,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     clearOverlay()
     combat?.reset()
     ulti = ULTI_START
+    POWER_STYLES.forEach((style) => delete powerReadyAt[style])
     clearCharge()
     ultiAct?.ring?.destroy()
     ultiAct = null
@@ -574,6 +591,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
           groundY,
           depth: depth - 0.1,
           ladyHeight: () => height,
+          boneCooldownMs: () => cooldownMs('hueso', abilityLevels.hueso),
           obstacles: () => obstacles,
           throwObstacle: (x, category) => addObstacle(category, 0, x),
           destroyObstacle: (target) => {
@@ -672,12 +690,16 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       lady.stop()
       lady.setTint(0xffd54f)
     },
+    setAbilityLevel(id, level) {
+      abilityLevels[id] = level
+    },
     setUlti(id) {
       ultiId = id
     },
     usePower(style) {
       const kind = POWER_KIND[style]
-      if (!kind || !active || over || paused || power || airPower || ultiAct || ultiCharge) return
+      if (!kind || !isPowerStyle(style) || !active || over || paused || power || airPower || ultiAct || ultiCharge) return
+      if (elapsed < (powerReadyAt[style] ?? 0)) return
       if (phaseOne && (phaseOne.tapping || phaseOne.frozen)) return
       if (!grounded) {
         // Desde el aire (tras el salto normal o el doble): solo los aereos o hibridos. No gasta el doble salto.
@@ -686,12 +708,14 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         const hybrid = kind === 'hibrido'
         airPower = { style, diving: false, at: elapsed }
         velocity = hybrid ? 0 : POWER_AIR_IMPULSE
+        powerReadyAt[style] = elapsed + cooldownMs(style, abilityLevels[style])
         showJumpPose()
         return
       }
       if (kind === 'aereo') return
       hurtAt = null
       power = { style, at: elapsed }
+      powerReadyAt[style] = elapsed + cooldownMs(style, abilityLevels[style])
       lady.stop()
       shownPose = ''
       updatePower()
@@ -704,7 +728,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     },
     update(delta) {
       if (!active) return
-      controls?.refresh(actionView(), ulti >= ULTI_MAX && !ultiAct && !ultiCharge && !over)
+      controls?.refresh(actionView(), ulti >= ULTI_MAX && !ultiAct && !ultiCharge && !over, powerCooldowns())
       if (over) {
         sinceOver += delta
         return

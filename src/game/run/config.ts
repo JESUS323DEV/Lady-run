@@ -112,11 +112,11 @@ export const ULTI_PULL_ACCEL = 1300
 export const ULTI_PULL_BODY = 45
 export const ULTI_ABSORB_DIST = 50
 export const ENEMY_HP = 20
-export const BONE_DAMAGE = 5
+export const BONE_DAMAGE = 2
 export const BONE_SPEED = 700
-export const BONE_MAX_CHARGES = 5
-export const BONE_RECHARGE_MS = 3000
-export const BONE_COOLDOWN_MS = 1000
+// Poder Hueso: al usarlo lanza BONE_BURST huesos seguidos, uno cada BONE_BURST_GAP_MS. La espera esta en abilities.ts.
+export const BONE_BURST = 5
+export const BONE_BURST_GAP_MS = 110
 export const BONE_HIT = { width: 40, height: 16 }
 // Altura de salida del hueso sobre los pies de Lady (a la altura del pecho).
 export const BONE_LAUNCH_HEIGHT = 45
