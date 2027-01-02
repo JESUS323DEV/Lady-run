@@ -165,7 +165,7 @@ export default class LayeredScenery implements Scenery {
     const lightSources: StripLightSource[] = [
       ...[...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, nightLights: LANDSCAPES[landscape].nightLights }, ...(alternates ?? [])].map((item) => ({ item, depth: LIGHTS_DEPTH, alpha: undefined })),
       ...(LANDSCAPES[landscape].extraLayers ?? []).flatMap((extra) =>
-        [...(extra.intro ?? []), extra].map((item) => ({ item, depth: extra.depth + 0.01, alpha: extra.lightsAlpha ?? extra.alpha })),
+        [...(extra.intro ?? []), extra].map((item) => ({ item, depth: extra.lightsOverNight ? LIGHTS_DEPTH : extra.depth + 0.01, alpha: extra.lightsAlpha ?? extra.alpha })),
       ),
     ].flatMap(({ item, depth, alpha }, index) =>
       item.nightLights ? [{ base: item.texture, lights: item.nightLights.texture, boxes: LIGHT_BOXES[item.texture] ?? [], depth, alpha, seed: index + 1 }] : [],

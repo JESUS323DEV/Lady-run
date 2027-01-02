@@ -436,4 +436,9 @@ export const LIGHT_BOXES: Record<string, readonly WindowBox[]> = {
     { x: 1705, y: 564, w: 5, h: 12 },
     { x: 1729, y: 563, w: 6, h: 18 },
   ],
+  'meadow-layers-posts': [
+    { x: 400, y: 585, w: 17, h: 12 },
+    { x: 466, y: 585, w: 15, h: 12 },
+    { x: 1338, y: 596, w: 20, h: 15 },
+  ],
 }

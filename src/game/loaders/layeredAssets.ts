@@ -31,6 +31,9 @@ import meadowSnowyUrl from '../assets/meadow-layers/nevadas.png'
 import meadowVillageUrl from '../assets/meadow-layers/aldea.png'
 import meadowFarmUrl from '../assets/meadow-layers/granja.png'
 import meadowBushesUrl from '../assets/meadow-layers/arbustos.png'
+import meadowVineyardUrl from '../assets/meadow-layers/vinedo.png'
+import meadowPostsUrl from '../assets/meadow-layers/postes.png'
+import meadowPostsLightsUrl from '../assets/meadow-layers/postes-luces.png'
 import meadowRiverUrl from '../assets/meadow-layers/rio-provisional.png'
 import meadowGroundUrl from '../assets/meadow-layers/suelo.png'
 
@@ -92,6 +95,9 @@ export interface ExtraLayer {
   lift?: number
   // Imagen con solo las luces encendidas de la imagen de la capa, que aparece de noche.
   nightLights?: NightLights
+  // Si las luces van por encima de la penumbra de la noche, como las de las casas de primer plano, en vez de quedar por
+  // detras con su capa (que es lo que pasa con las del castillo lejano, que se ven apagadas y lejanas a proposito).
+  lightsOverNight?: boolean
   // Opacidad maxima de esas luces, si no es la de la capa (la oscuridad de la noche las apaga, y asi destacan mas).
   lightsAlpha?: number
   // Px de pantalla que se mete la imagen siguiente por debajo de la de la capa, si la capa alterna varias imagenes.
@@ -131,24 +137,46 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
       // Rio provisional: una banda azul plana (filas 332 a 391 de 440) que ocupa el hueco entre las montanas y la
       // tierra hasta que haya un rio dibujado. Se sustituye por su imagen cuando exista.
       { texture: 'meadow-layers-river', url: meadowRiverUrl, speed: 120, depth: 0.9, y: 0 },
+      // Postes con faroles en la orilla lejana, al pie del rio (donde estuvieron los arboles): el poste de dos faroles y el forjado,
+      // apagados (de la hoja de faroles apagados) y reducidos a 0.38 (unos 70 px de alto) en un lienzo de 1755x896, con la base en la fila 680 (334 de 440) para que el rio, que
+      // empieza en la 332, tape 2 px del pie. Salen de 2 en 2 (los dos del lienzo, que se repite cada pantalla). Van por delante de la
+      // aldea (0.85) y por detras del rio (0.9), a la misma velocidad que la aldea (40) y con su mismo parallax
+      // vertical al saltar (0.05), para que vayan pegados al fondo y no se desplacen sobre el. Los cristales de los faroles se
+      // encienden de noche con postes-luces.png (solo los 3 cristales, sacados de la hoja encendida).
+      {
+        texture: 'meadow-layers-posts',
+        url: meadowPostsUrl,
+        speed: 40,
+        depth: 0.87,
+        y: 0,
+        lift: 0.05,
+        // Las luces solo se colocan en las capas que van como tira; con `intro` vacio esta lo es (una sola imagen de 860 px).
+        intro: [],
+        lightsOverNight: true,
+        nightLights: { texture: 'meadow-layers-posts-lights', url: meadowPostsLightsUrl },
+      },
       // Arbustos plantados sobre el camino: por delante de la tierra (profundidad 1.05, la tierra es 1) y por detras de Lady
-      // (10), a la misma velocidad que la tierra para que no resbalen. 8 de la hoja de arbustos reducidos a 0.32, los 3 con flores
-      // (blanca, morada y rosa) repartidos entre 5 verdes, en un lienzo de 1755x896. Su base opaca esta en la fila 386 de 440 y la
-      // tierra empieza en la 381: con y 0 el pie entra unos 5 px en el camino.
+      // (10), a la misma velocidad que la tierra para que no resbalen. 3 de la hoja de arboles y arbustos, a su tamano original (uno con flor blanca, uno verde y uno
+      // con flor rosa, en sprites/arbustos/), repartidos en un lienzo de 1755x896: al repetirse cada pantalla se ven 3 a la vez. Su
+      // base esta en la fila 788 de 896 (387 de 440) y la tierra empieza en la 381: con y 0 el pie entra unos 6 px en el camino.
       { texture: 'meadow-layers-bushes', url: meadowBushesUrl, speed: 120, depth: 1.05, y: 0, lift: 0.08 },
       // Aldea con molinos en la falda de las montanas: su base (fila 565 de 732, 340 de 440) se sube 8 px para que
       // acabe en la 332, donde empieza el rio, que la tapa por debajo. Le sigue la granja con molino (su base, fila 559,
-      // se sube 4 px para acabar tambien en la 332): el ciclo es aldea, granja y vuelta a la aldea. Van como tira, sin
+      // se sube 4 px para acabar tambien en la 332): el ciclo es aldea, granja, vinedo con cabana (su base, fila 557, se sube 3 px
+      // para acabar tambien en la 332) y vuelta a la aldea. Van como tira, sin
       // estirarse, con los bordes fundidos 72 px de pantalla.
       {
-        texture: 'meadow-layers-farm',
-        url: meadowFarmUrl,
+        texture: 'meadow-layers-vineyard',
+        url: meadowVineyardUrl,
         speed: 40,
         depth: 0.85,
         lift: 0.05,
-        y: -4,
+        y: -3,
         overlap: 72,
-        intro: [{ texture: 'meadow-layers-village', url: meadowVillageUrl, y: -8, overlap: 72 }],
+        intro: [
+          { texture: 'meadow-layers-village', url: meadowVillageUrl, y: -8, overlap: 72 },
+          { texture: 'meadow-layers-farm', url: meadowFarmUrl, y: -4, overlap: 72 },
+        ],
       },
       {
         texture: 'meadow-layers-snowy',
