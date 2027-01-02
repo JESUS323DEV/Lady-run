@@ -49,6 +49,8 @@ export interface RunGame {
   readonly over: boolean
   // Hay una partida en marcha (modo libre, fase 1 o jefe).
   readonly active: boolean
+  // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
+  setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
   readonly tapping: boolean
 }
@@ -68,6 +70,8 @@ interface RunOptions {
 
 interface Obstacle {
   sprite: Phaser.GameObjects.Sprite
+  // Y de reposo del sprite, sin el desplazamiento del suelo.
+  baseY: number
   hit: boolean
   aerial: boolean
   // Ya paso a Lady sin tocarla (para dar energia una sola vez).
@@ -106,6 +110,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   let grounded = true
   let doubleUsed = false
   let obstacles: Obstacle[] = []
+  let groundShift = 0
   let hud: { stats: Phaser.GameObjects.Text; lives: Phaser.GameObjects.Text } | null = null
   let overlay: Phaser.GameObjects.GameObject[] = []
   let mode: RunMode = 'libre'
@@ -152,7 +157,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       depth,
     })
     sprite.setX(x ?? width + sprite.displayWidth / 2 + i * PAIR_GAP_PX)
-    obstacles.push({ sprite, hit: false, aerial: category === 'aereo', passed: false, lead: null, group: null, groupSize: 1 })
+    obstacles.push({ sprite, baseY: sprite.y, hit: false, aerial: category === 'aereo', passed: false, lead: null, group: null, groupSize: 1 })
   }
 
   const spawn = (tier: number) => {
@@ -350,6 +355,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     get active() {
       return active
     },
+    setGroundShift(pixels) {
+      groundShift = pixels
+    },
     get tapping() {
       return phaseOne?.tapping ?? false
     },
@@ -419,6 +427,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       const box = ladyBox()
       obstacles.forEach((o) => {
         o.sprite.x -= speed * dt
+        o.sprite.y = o.baseY + groundShift
         const b = obstacleBox(o.sprite)
         // Fase 1: pasar sin tocar da energia, mas si el salto fue justo antes del choque (perfecto). Los aereos
         // no dan nada: se esquivan sin hacer nada, y la energia premia el salto.

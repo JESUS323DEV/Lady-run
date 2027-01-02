@@ -123,7 +123,8 @@ export default class ForestScene extends Phaser.Scene {
       setWorldSpeed: (multiplier) => {
         const speed = multiplier ?? readNumber(this.game.registry, STATE.SPEED, 1)
         lady.anims.timeScale = speed
-        scenery.setSpeed(speed)
+        // En una partida el fondo no acelera: va al ritmo elegido en el control de velocidad.
+        scenery.setSpeed(speed, multiplier === null ? speed : readNumber(this.game.registry, STATE.SPEED, 1))
       },
       freezeWorld: (frozen) => {
         scenery.setPaused(frozen)
@@ -209,6 +210,7 @@ export default class ForestScene extends Phaser.Scene {
     if (!stage) return
     stage.scenery.update(delta)
     stage.scenery.setLift?.(Math.max(0, this.sceneryDef.groundY - stage.lady.y))
+    stage.run.setGroundShift(stage.scenery.groundShift?.() ?? 0)
     stage.obstacles.update(delta)
     stage.run.update(delta)
     const night = stage.scenery.climate.fx.nightDark.intensity

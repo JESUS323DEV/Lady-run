@@ -17,12 +17,16 @@ export interface Scenery {
   readonly liftTargets: readonly NightLiftTarget[]
   setTime(name: TimeName): void
   setWeather(name: WeatherName): void
-  setSpeed(multiplier: number): void
+  // `multiplier` es el ritmo del mundo (camino y obstaculos). `backgroundMultiplier`, si el escenario separa el fondo del camino,
+  // es el del fondo (por defecto el mismo): en una partida el fondo no acelera.
+  setSpeed(multiplier: number, backgroundMultiplier?: number): void
   setPaused(paused: boolean): void
   update(delta: number): void
   // Opcional: cuantos px esta Lady por encima del suelo (al saltar). El escenario puede mover sus capas
   // un poco en consecuencia (parallax vertical).
   setLift?(pixels: number): void
+  // Cuanto baja el suelo (el camino) en pantalla por ese parallax vertical, en px. Los obstaculos bajan lo mismo.
+  groundShift?(): number
   // Opcional: la salida (puente, puerta) que hay en un punto de pantalla, si la hay.
   exitAt?(x: number, y: number): SceneryExit | undefined
 }

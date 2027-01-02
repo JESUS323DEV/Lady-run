@@ -64,6 +64,8 @@ export interface Landscape {
   alternates?: Alternate[]
   // Px de pantalla que se mete la imagen siguiente por debajo de la principal, si el escenario alterna varias imagenes.
   overlap?: number
+  // Si, durante una partida, solo el camino (capas a la velocidad del suelo) acelera con la partida y el fondo sigue a su ritmo.
+  constantBackground?: boolean
   // Cuanto sube o baja la imagen principal cuando Lady salta, como fraccion de la altura del salto (por defecto el de las casas, 0.08).
   lift?: number
   // Ampliacion de la imagen principal en tira (1 es el alto de pantalla). Con mas de 1 `y` es la fila de pantalla de su borde superior, que queda por encima de la pantalla.
@@ -153,6 +155,7 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     texture: 'meadow-layers-ground',
     url: meadowGroundUrl,
     y: 0,
+    constantBackground: true,
     // Sin parallax vertical al saltar: el rio no lo lleva y, con el resto subiendo, el puente y los arbustos se despegaban del camino.
     lift: 0,
     horizon: 191,

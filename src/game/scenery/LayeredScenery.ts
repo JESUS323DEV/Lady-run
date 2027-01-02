@@ -58,6 +58,8 @@ interface BackgroundLayer {
   a: Phaser.GameObjects.Image
   b: Phaser.GameObjects.Image
   speed: number
+  // Si sigue el ritmo del camino (el de la partida) o va al del fondo. Solo se distinguen en escenarios con `constantBackground`.
+  path: boolean
   // Parallax vertical: cuanto se mueve con el salto de Lady (fraccion de la altura) y su y de reposo.
   lift: number
   baseY: number
@@ -87,17 +89,25 @@ export default class LayeredScenery implements Scenery {
   // Reloj ambiental (a ritmo normal: lluvia, humo) y reloj del mundo (con la velocidad del suelo).
   private t = 0
   private scroll = 0
+  // Recorrido de las capas de fondo: igual que `scroll` salvo en escenarios con `constantBackground`.
+  private backgroundScroll = 0
   private speedMultiplier = 1
+  private backgroundMultiplier = 1
+  private readonly constantBackground: boolean
   private paused = false
   private readonly birds?: Birds
   private readonly stripLights?: StripLights
   // Altura a la que esta Lady sobre el suelo (px), limitada.
   private lift = 0
+  // Parallax vertical del camino: el mayor de las capas a la velocidad del suelo y por delante de Lady (o el de la imagen principal).
+  private readonly groundLift: number
   private readonly villagers?: CityVillagers
   private time: TimeName = DEFAULT_TIME
   private weather: WeatherName = DEFAULT_WEATHER
 
   constructor(scene: Phaser.Scene, landscape: LandscapeName) {
+    const constantBackground = LANDSCAPES[landscape].constantBackground ?? false
+    this.constantBackground = constantBackground
     const layer = (
       key: string,
       depth: number,
@@ -111,14 +121,14 @@ export default class LayeredScenery implements Scenery {
       const make = () => place(scene.add.image(0, 0, key).setOrigin(0).setDepth(depth))
       if (!sequence) {
         const a = make()
-        return { a, b: make(), speed, lift, baseY: a.y }
+        return { a, b: make(), speed, path: !constantBackground || speed >= LANDSCAPE_SPEED, lift, baseY: a.y }
       }
       const items = sequence.map((item) => {
         const source = scene.textures.get(item.texture).getSourceImage()
         return { ...item, width: Math.round((source.width * HEIGHT * (item.scale ?? 1)) / source.height) }
       })
       const length = items.reduce((total, item) => total + item.width - (item.overlap ?? 0), 0)
-      return { a: make(), b: make(), speed, lift, baseY: 0, strip: { c: make(), items, length } }
+      return { a: make(), b: make(), speed, path: !constantBackground || speed >= LANDSCAPE_SPEED, lift, baseY: 0, strip: { c: make(), items, length } }
     }
     const full = (image: Phaser.GameObjects.Image) => image.setDisplaySize(WIDTH, HEIGHT)
     const cloudsY = LANDSCAPES[landscape].horizon - CLOUDS_GAP - CLOUDS_BAND_BOTTOM
@@ -157,6 +167,9 @@ export default class LayeredScenery implements Scenery {
       skyImages: [this.layers[0].a, this.layers[0].b],
       cloudsImages: [this.layers[1].a, this.layers[1].b],
     })
+    const extras = LANDSCAPES[landscape].extraLayers ?? []
+    const ground = extras.filter((extra) => extra.speed >= LANDSCAPE_SPEED && extra.depth >= 1)
+    this.groundLift = ground.length > 0 ? Math.max(...ground.map((extra) => extra.lift ?? 0)) : (LANDSCAPES[landscape].lift ?? HOUSES_LIFT)
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.climate.destroy())
     if (LANDSCAPES[landscape].birds) {
       const birds = createBirds(scene)
@@ -197,8 +210,9 @@ export default class LayeredScenery implements Scenery {
     this.birds?.setActivity(birdActivity(this.time, this.weather))
   }
 
-  setSpeed(multiplier: number): void {
+  setSpeed(multiplier: number, backgroundMultiplier = multiplier): void {
     this.speedMultiplier = multiplier
+    this.backgroundMultiplier = backgroundMultiplier
     this.climate.setWorldSpeed(multiplier)
   }
 
@@ -224,14 +238,18 @@ export default class LayeredScenery implements Scenery {
     return undefined
   }
 
+  groundShift(): number {
+    return this.lift * this.groundLift
+  }
+
   setLift(pixels: number): void {
     this.lift = Math.min(MAX_LIFT, Math.max(0, pixels))
   }
 
   private applyTime(): void {
     this.stripLights?.hideAll()
-    this.layers.forEach(({ a, b, speed, strip, lift, baseY }) => {
-      const travelled = this.scroll * speed
+    this.layers.forEach(({ a, b, speed, path, strip, lift, baseY }) => {
+      const travelled = (path ? this.scroll : this.backgroundScroll) * speed
       const shift = this.lift * lift
       if (!strip) {
         a.y = baseY + shift
@@ -268,6 +286,7 @@ export default class LayeredScenery implements Scenery {
     if (this.paused) return
     this.t += delta / 1000
     this.scroll += (delta / 1000) * this.speedMultiplier
+    this.backgroundScroll += (delta / 1000) * (this.constantBackground ? this.backgroundMultiplier : this.speedMultiplier)
     this.birds?.update(delta / 1000, (delta / 1000) * this.speedMultiplier)
     this.applyTime()
   }

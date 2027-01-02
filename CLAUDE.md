@@ -7,7 +7,7 @@ del original (`../lady-run-app`), que está en producción con jugadores.
 
 - No modificar el original ni integrar el motor 2.0 en él hasta que el usuario lo pida. Se puede leer como referencia.
 - No añadir dependencias sin permiso. Los scripts se hacen con `node`.
-- El juego se juega en horizontal (lienzo de 860x440). Para Historia, el único escenario activo es la ciudad nueva (`ciudad-capas`); los demás quedan aparcados como legacy.
+- Lady Run se juega solo en horizontal (lienzo de 860x440, 2:1), también en móvil. No hay versión vertical ni se planea: no diseñar escenarios, interfaz ni editor pensando en vertical. En el móvil el lienzo ocupa toda la pantalla (con el teléfono girado) y los controles van en una franja fina arriba. Para Historia, el único escenario activo es la ciudad nueva (`ciudad-capas`); los demás quedan aparcados como legacy.
 
 ## Forma de trabajar
 
