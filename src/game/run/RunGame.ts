@@ -11,11 +11,16 @@ import {
   HIT_INVULN_MS,
   JUMP_DOUBLE,
   JUMP_SINGLE,
-  DEFAULT_DOUBLE_JUMP,
-  DOUBLE_JUMP_STYLES,
-  type DoubleJumpChoice,
-  FLIP_MS,
   POSE_TOUCH_HEIGHT,
+  POWER_ARM,
+  HURT_MS,
+  POWER_AIR_IMPULSE,
+  POWER_DIVE_SPEED,
+  POWER_DROP_PX,
+  POWER_KIND,
+  POWER_LIFT_PX,
+  POWER_MS,
+  POWER_WINDUP_MS,
   LADY_HIT,
   MAX_LIVES,
   OBSTACLE_SCALE,
@@ -54,8 +59,8 @@ export interface RunGame {
   readonly over: boolean
   // Hay una partida en marcha (modo libre, fase 1 o jefe).
   readonly active: boolean
-  // Estilo del doble salto (o 'alternar': uno distinto cada vez).
-  setDoubleJump(choice: DoubleJumpChoice): void
+  // Poder (salto acrobatico como ataque): solo desde el suelo; destruye los terrestres con los que choca tras el inicio de su animacion.
+  usePower(style: JumpStyle): void
   // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
   setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
@@ -116,13 +121,14 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   let velocity = 0
   let grounded = true
   let doubleUsed = false
-  // Ms de partida en que se dio el doble salto (para la voltereta) y pose de salto que se muestra (-1: ninguna).
-  let doubleAt = 0
-  // Estilo del doble salto elegido en el laboratorio, el que se esta reproduciendo y cuantos dobles saltos van (para alternar).
-  let doubleChoice: DoubleJumpChoice = DEFAULT_DOUBLE_JUMP
-  let doubleStyle: JumpStyle = 'voltereta'
-  let doubleCount = 0
+  // Pose de salto que se muestra (cadena vacia: ninguna).
   let shownPose = ''
+  // Poder en marcha (null: ninguno) y ms de partida en que empezo.
+  let power: { style: JumpStyle; at: number } | null = null
+  // Poder aereo en marcha: estilo y si ya esta en la fase de caida en picado.
+  let airPower: { style: JumpStyle; diving: boolean } | null = null
+  // Ms de partida en que Lady recibio un golpe en el suelo (null: no esta con la reaccion de dolor).
+  let hurtAt: number | null = null
   let obstacles: Obstacle[] = []
   let groundShift = 0
   let hud: { stats: Phaser.GameObjects.Text; lives: Phaser.GameObjects.Text } | null = null
@@ -151,15 +157,77 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     grounded = true
     doubleUsed = false
     shownPose = ''
+    power = null
+    airPower = null
+    hurtAt = null
     lady.play(LADY_RUN_ANIM)
   }
 
-  // Fotograma del salto: el estilo del doble salto durante FLIP_MS (repartido en el tiempo) y, si no, el normal: el primer y el ultimo
-  // fotograma son la agachada y el aterrizaje, y los de en medio siguen la velocidad vertical, de subida a caida.
+  // Reaccion de dolor: reparte los fotogramas de 'dano' en HURT_MS y vuelve a correr. Se corta si Lady salta o usa un poder.
+  const updateHurt = () => {
+    if (hurtAt === null) return
+    const t = elapsed - hurtAt
+    if (!grounded || power || t >= HURT_MS) {
+      hurtAt = null
+      if (grounded && !power) {
+        shownPose = ''
+        lady.play(LADY_RUN_ANIM)
+      }
+      return
+    }
+    const { key, frames } = LADY_JUMP_STYLES.dano
+    const frame = Math.min(frames - 1, Math.floor((t / HURT_MS) * frames))
+    const id = `dano:${frame}`
+    if (id !== shownPose) {
+      shownPose = id
+      lady.setTexture(key, frame)
+    }
+  }
+
+  // Animacion del poder: impulso (agachada y despegue del salto normal, subiendo), luego la animacion del estilo a esa altura, que al
+  // final baja; al acabar vuelve a correr. Lady sigue contando como en el suelo para los choques (height no cambia).
+  const updatePower = () => {
+    if (!power) return
+    const t = elapsed - power.at
+    if (t >= POWER_WINDUP_MS + POWER_MS) {
+      power = null
+      shownPose = ''
+      lady.setY(groundY)
+      lady.play(LADY_RUN_ANIM)
+      return
+    }
+    let style: JumpStyle
+    let frame: number
+    let lift: number
+    let drop = 0
+    if (t < POWER_WINDUP_MS) {
+      const half = POWER_WINDUP_MS / 2
+      style = 'normal'
+      frame = t < half ? 0 : 1
+      lift = t < half ? 0 : POWER_LIFT_PX * Math.sin(((t - half) / half) * (Math.PI / 2))
+    } else {
+      const p = (t - POWER_WINDUP_MS) / POWER_MS
+      const frames = LADY_JUMP_STYLES[power.style].frames
+      style = power.style
+      frame = Math.min(frames - 1, Math.floor(p * frames))
+      lift = p < 0.7 ? POWER_LIFT_PX : POWER_LIFT_PX * (1 - (p - 0.7) / 0.3)
+      drop = !LADY_JUMP_STYLES[power.style].onGround && frame > 0 && frame < frames - 1 ? POWER_DROP_PX : 0
+    }
+    const id = `${style}:${frame}`
+    if (id !== shownPose) {
+      shownPose = id
+      lady.setTexture(LADY_JUMP_STYLES[style].key, frame)
+    }
+    lady.setY(groundY + drop - lift)
+  }
+
+  // Fotograma del salto: el primer y el ultimo fotograma del estilo normal son la agachada y el aterrizaje, y los de en medio siguen la
+  // velocidad vertical, de subida a caida (el doble salto, al subir otra vez, repite los de subida). Con un poder aereo, el del picado.
   const jumpFrame = (): { style: JumpStyle; frame: number } => {
-    if (doubleUsed && elapsed - doubleAt < FLIP_MS) {
-      const frames = LADY_JUMP_STYLES[doubleStyle].frames
-      return { style: doubleStyle, frame: Math.min(frames - 1, Math.floor(((elapsed - doubleAt) / FLIP_MS) * frames)) }
+    if (airPower) {
+      // Subida: los tres primeros fotogramas segun la velocidad; caida: los tres ultimos segun la altura que queda.
+      if (!airPower.diving) return { style: airPower.style, frame: Math.min(2, Math.floor((1 - velocity / POWER_AIR_IMPULSE) * 3)) }
+      return { style: airPower.style, frame: height > 90 ? 3 : height > 40 ? 4 : 5 }
     }
     const frames = LADY_JUMP_STYLES.normal.frames
     if (velocity < 0 && height < POSE_TOUCH_HEIGHT) return { style: 'normal', frame: frames - 1 }
@@ -242,7 +310,20 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     showOver(titleText, 'Toca para reintentar')
   }
 
-  const gameOver = () => finish('Perdiste')
+  // Al perder, Lady se queda tumbada en el suelo con el 4o fotograma de 'dano' (el mas agachado).
+  const gameOver = () => {
+    const { key } = LADY_JUMP_STYLES.dano
+    hurtAt = null
+    power = null
+    airPower = null
+    height = 0
+    velocity = 0
+    grounded = true
+    lady.stop()
+    lady.setTexture(key, 3)
+    lady.setY(groundY)
+    finish('Perdiste')
+  }
 
   const updateHud = () => {
     if (!hud) return
@@ -275,6 +356,8 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   }
 
   const jump = () => {
+    if (power || airPower) return
+    hurtAt = null
     if (grounded) {
       // Fase 1: anota cuanto faltaba para el choque con lo que este salto esquiva, para puntuarlo al pasar.
       if (phaseOne) {
@@ -299,9 +382,6 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       showJumpPose()
     } else if (!doubleUsed) {
       doubleUsed = true
-      doubleAt = elapsed
-      doubleStyle = doubleChoice === 'alternar' ? DOUBLE_JUMP_STYLES[doubleCount % DOUBLE_JUMP_STYLES.length] : doubleChoice
-      doubleCount += 1
       velocity = JUMP_DOUBLE
     }
   }
@@ -336,7 +416,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         })
       }
       if (!controls) {
-        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire() })
+        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire(), onPower: (style) => api.usePower(style) })
       }
       if (!active) {
         hud = {
@@ -395,8 +475,24 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     get active() {
       return active
     },
-    setDoubleJump(choice) {
-      doubleChoice = choice
+    usePower(style) {
+      const kind = POWER_KIND[style]
+      if (!kind || !active || over || paused || power || airPower) return
+      if (phaseOne && (phaseOne.tapping || phaseOne.frozen)) return
+      if (!grounded) {
+        // Desde el aire (tras el salto normal o el doble): solo los aereos o hibridos. No gasta el doble salto.
+        if (kind === 'terrestre') return
+        velocity = POWER_AIR_IMPULSE
+        airPower = { style, diving: false }
+        showJumpPose()
+        return
+      }
+      if (kind === 'aereo') return
+      hurtAt = null
+      power = { style, at: elapsed }
+      lady.stop()
+      shownPose = ''
+      updatePower()
     },
     setGroundShift(pixels) {
       groundShift = pixels
@@ -449,11 +545,17 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
 
       if (!grounded) {
         velocity -= GRAVITY * dt
+        if (airPower) {
+          if (velocity <= 0) airPower.diving = true
+          if (airPower.diving) velocity = Math.min(velocity, -POWER_DIVE_SPEED)
+        }
         height += velocity * dt
         if (height <= 0) land()
         else showJumpPose()
         lady.setY(groundY - height)
       }
+      updatePower()
+      updateHurt()
 
       spawnTimer -= ms
       if (mode !== 'jefe' && spawnTimer <= 0) {
@@ -469,6 +571,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       if (over) return
 
       const box = ladyBox()
+      const powerArmed = power !== null && elapsed - power.at >= POWER_WINDUP_MS + POWER_MS * POWER_ARM
+      const airPowerOn = airPower !== null
+      const broken = new Set<Obstacle>()
       obstacles.forEach((o) => {
         o.sprite.x -= speed * dt
         o.sprite.y = o.baseY + groundShift
@@ -492,14 +597,29 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
             }
           }
         }
+        // Poder armado: destruye el terrestre con el que choca, sin perder vida (en la fase 1 cuenta como esquivado).
+        // El poder aereo destruye tambien los aereos y actua desde que empieza.
+        if (((powerArmed && !o.aerial) || airPowerOn) && !o.hit && overlaps(box, b)) {
+          broken.add(o)
+          if (phaseOne && !o.aerial) phaseOne.addEnergy('normal', ENERGY_NORMAL, ladyX, groundY - height - 100)
+          const sprite = o.sprite
+          scene.tweens.add({ targets: sprite, alpha: 0, scaleX: sprite.scaleX * 1.3, scaleY: sprite.scaleY * 1.3, duration: 180, onComplete: () => sprite.destroy() })
+          return
+        }
         if (o.hit || elapsed < invulnUntil) return
         if (overlaps(box, b)) {
           o.hit = true
           lives -= 1
+          if (grounded && !power) {
+            hurtAt = elapsed
+            lady.stop()
+            shownPose = ''
+          }
           invulnUntil = elapsed + HIT_INVULN_MS
         }
       })
       obstacles = obstacles.filter((o) => {
+        if (broken.has(o)) return false
         const gone = o.sprite.x < -o.sprite.displayWidth
         if (gone) o.sprite.destroy()
         return !gone

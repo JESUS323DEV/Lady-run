@@ -20,11 +20,10 @@ import {
   type ObstacleId,
 } from '../game/obstacles/registry'
 import type { ObstacleCategory, ObstacleSettings } from '../game/obstacles/types'
-import { DEFAULT_DOUBLE_JUMP, type DoubleJumpChoice, type RunMode } from '../game/run/config'
+import type { RunMode } from '../game/run/config'
 
 // Los nombres de la biblioteca que usa la interfaz: el resto de archivos de lab/ los toman de aqui.
 export type { SceneryName, SceneryCategory, TimeName, WeatherName }
-export type { DoubleJumpChoice }
 export type { ObstacleCategory, ObstacleDef, ObstacleId, ObstacleSettings }
 
 // Valores de los ajustes mientras no hay ningun obstaculo elegido (no se muestran).
@@ -54,9 +53,6 @@ export interface Lab {
   running: boolean
   startRun(mode: RunMode): void
   stopRun(): void
-  // Estilo del doble salto de la partida (prueba de los saltos acrobaticos).
-  doubleJump: DoubleJumpChoice
-  changeDoubleJump(value: DoubleJumpChoice): void
   play(): void
   pause(): void
   changeSpeed(value: number): void
@@ -75,7 +71,6 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   const [time, setTime] = useState(DEFAULT_TIME)
   const [weather, setWeather] = useState(DEFAULT_WEATHER)
   const [running, setRunning] = useState(false)
-  const [doubleJump, setDoubleJump] = useState<DoubleJumpChoice>(DEFAULT_DOUBLE_JUMP)
   const [obstacle, setObstacle] = useState<ObstacleId | null>(null)
   const [obstacleSettings, setObstacleSettings] = useState<ObstacleSettings>(NO_OBSTACLE_SETTINGS)
 
@@ -158,11 +153,6 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     emit(LADY_EVENTS.RUN_START, mode)
   }, [emit])
 
-  const changeDoubleJump = useCallback((value: DoubleJumpChoice) => {
-    setDoubleJump(value)
-    emit(LADY_EVENTS.DOUBLE_JUMP, value)
-  }, [emit])
-
   const stopRun = useCallback(() => {
     setRunning(false)
     emit(LADY_EVENTS.RUN_STOP)
@@ -183,8 +173,6 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     running,
     startRun,
     stopRun,
-    doubleJump,
-    changeDoubleJump,
     obstacleCategories: OBSTACLE_CATEGORIES,
     obstaclesOf,
     obstacle,

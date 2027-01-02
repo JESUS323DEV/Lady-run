@@ -6,19 +6,36 @@ import type { JumpStyle } from '../loaders/ladyAssets'
 
 // Salto (px/s y px/s2). Original: gravedad 2200, 1er salto 650, 2o salto 780. El 2.0 baja el 2o salto a 500 (x2): es un impulso corto que
 // alarga el vuelo para esquivar varios terrestres seguidos, y si se da cerca de la cima sube hasta la altura de los aereos (170) y se pueden comer.
+// El doble salto es un salto normal (sin animacion acrobatica): el protagonismo es de los poderes.
 export const GRAVITY = 4400
 export const JUMP_SINGLE = 1300
 export const JUMP_DOUBLE = 1000
 // Animacion del salto. Un toque: los fotogramas intermedios del estilo normal siguen la velocidad vertical (de subida a caida) y el ultimo
-// sale al caer a menos de POSE_TOUCH_HEIGHT del suelo. Doble salto: el estilo de DOUBLE_JUMP_STYLE se reproduce entero en FLIP_MS.
-// El estilo del doble salto se elige en el laboratorio (pestaña Jugar); 'alternar' usa uno distinto en cada doble salto, en orden.
+// sale al caer a menos de POSE_TOUCH_HEIGHT del suelo. El doble salto vuelve a la pose de despegue y sigue con los mismos fotogramas.
 export const POSE_TOUCH_HEIGHT = 28
-export const FLIP_MS = 420
-export const DOUBLE_JUMP_STYLES: readonly JumpStyle[] = ['voltereta', 'barril', 'giro', 'picado']
-export type DoubleJumpChoice = 'voltereta' | 'barril' | 'giro' | 'picado' | 'alternar'
-export const DEFAULT_DOUBLE_JUMP: DoubleJumpChoice = 'alternar'
-export const isDoubleJumpChoice = (value: unknown): value is DoubleJumpChoice =>
-  value === 'voltereta' || value === 'barril' || value === 'giro' || value === 'picado' || value === 'alternar'
+// Poderes (barril, picado, giro), desde el suelo: impulso de POWER_WINDUP_MS (agachada y despegue del salto normal, subiendo hasta
+// POWER_LIFT_PX, la mitad de un obstaculo terrestre), luego la animacion del poder de POWER_MS a esa altura (y bajando en su ultimo tramo).
+// Los terrestres con los que choca se destruyen (sin perder vida) una vez pasada la fraccion POWER_ARM de la animacion del poder.
+// En los fotogramas de en medio Lady baja POWER_DROP_PX para compensar su alineacion por el centro del cuerpo.
+export const POWER_WINDUP_MS = 90
+export const POWER_LIFT_PX = 40
+export const POWER_MS = 600
+export const POWER_ARM = 0.15
+export const POWER_DROP_PX = 18
+// Tipo de cada poder: terrestre (solo desde el suelo), aereo (solo desde el aire, tras el salto normal o el doble, sin gastar el doble salto) o hibrido (en ambos sitios).
+export type PowerKind = 'terrestre' | 'aereo' | 'hibrido'
+export const POWER_KIND: Partial<Record<JumpStyle, PowerKind>> = {
+  barril: 'terrestre',
+  giro: 'terrestre',
+  rodada: 'terrestre',
+  picado: 'aereo',
+}
+// Poder aereo (picado): impulso fijo hacia arriba algo mayor que el del doble salto (JUMP_DOUBLE) para llegar a los aereos, y despues cae
+// en picado a POWER_DIVE_SPEED (px/s) como minimo. Destruye todo lo que toca, aereos incluidos, durante la subida y la caida.
+// Reaccion de dolor al chocar en el suelo (ms): toda la hoja 'dano' repartida en ese tiempo; el parpadeo dura HIT_INVULN_MS.
+export const HURT_MS = 500
+export const POWER_AIR_IMPULSE = 1150
+export const POWER_DIVE_SPEED = 2600
 
 // Velocidad de la carrera (px/s). Original: tramos de 280, 320, 380 y 440; despues +20 cada 10 s hasta 700.
 export const SPEED_TIERS = [560, 640, 760, 880]

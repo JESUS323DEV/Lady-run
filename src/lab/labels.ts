@@ -1,6 +1,6 @@
 // Nombres amigables de la interfaz. Las claves son las de la biblioteca (sceneries.js,
 // ambiences.js); si una clave nueva no esta aqui, se muestra su nombre tecnico con formato.
-import type { DoubleJumpChoice, ObstacleCategory, SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
+import type { ObstacleCategory, SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
 
 type Labels<N extends string> = Partial<Record<N, string>>
 
@@ -48,15 +48,6 @@ export const WEATHER_LABELS: Labels<WeatherName> = {
 }
 
 // Orden de las horas en la interfaz (cronologico). Lo que no este en la lista va al final.
-// Estilos del doble salto que se pueden probar en la pestaña Jugar.
-export const DOUBLE_JUMP_OPTIONS: Option<DoubleJumpChoice>[] = [
-  { value: 'alternar', label: 'Alternar' },
-  { value: 'voltereta', label: 'Voltereta' },
-  { value: 'barril', label: 'Barril' },
-  { value: 'giro', label: 'Giro' },
-  { value: 'picado', label: 'Picado' },
-]
-
 export const TIME_ORDER: TimeName[] = ['amanecer', 'mediodia', 'atardecer', 'anochecer']
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

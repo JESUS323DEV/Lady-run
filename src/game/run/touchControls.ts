@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { HUD_DEPTH, HUD_STYLE } from './hud'
+import type { JumpStyle } from '../loaders/ladyAssets'
 
 // Lo que muestra el boton satelite de accion (golpe, hueso...) segun el modo de partida.
 export interface ActionView {
@@ -11,6 +12,7 @@ export interface ActionView {
 interface TouchControlsOptions {
   onJump(): void
   onAction(): void
+  onPower(style: JumpStyle): void
 }
 
 export interface TouchControls {
@@ -27,6 +29,16 @@ const MARGIN = 70
 // Angulo (grados, desde la derecha, en sentido antihorario) del primer satelite: justo encima del salto,
 // porque a su derecha esta Lady. Los demas huecos se decidiran cuando haya mas poderes.
 const ACTION_ANGLE = 90
+// Poderes: el principal abajo a la derecha (algo mas pequeno que el de salto) y los demas orbitando a su alrededor.
+const POWER_RADIUS = 46
+const POWER_SATELLITE_RADIUS = 30
+const POWER_ORBIT_RADIUS = 90
+const POWERS: { style: JumpStyle; label: string; angle: number }[] = [
+  { style: 'barril', label: 'Barril', angle: 0 },
+  { style: 'picado', label: 'Picado', angle: 80 },
+  { style: 'giro', label: 'Giro', angle: 125 },
+  { style: 'rodada', label: 'Rodada', angle: 170 },
+]
 const BUTTON_DEPTH = HUD_DEPTH + 2
 
 const BASE_FILL = 0x1b2a3a
@@ -65,6 +77,19 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
   const actionLabel = scene.add.text(sx, sy - 9, '', { ...HUD_STYLE, fontSize: '14px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
   const actionCount = scene.add.text(sx, sy + 10, '', { ...HUD_STYLE, fontSize: '22px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
 
+  // Poderes: el primero es el principal (angle 0, en la esquina inferior derecha) y el resto orbitan a su alrededor.
+  const powerObjects: Phaser.GameObjects.GameObject[] = []
+  const px = scene.scale.width - MARGIN
+  POWERS.forEach(({ style, label, angle }, i) => {
+    const main = i === 0
+    const rad = Phaser.Math.DegToRad(angle)
+    const x = main ? px : px + POWER_ORBIT_RADIUS * Math.cos(rad)
+    const y = main ? cy : cy - POWER_ORBIT_RADIUS * Math.sin(rad)
+    const button = makeButton(x, y, main ? POWER_RADIUS : POWER_SATELLITE_RADIUS, () => options.onPower(style))
+    const text = scene.add.text(x, y, label, { ...HUD_STYLE, fontSize: main ? '16px' : '13px' }).setOrigin(0.5).setDepth(BUTTON_DEPTH + 1)
+    powerObjects.push(button, text)
+  })
+
   let actionShown = false
 
   return {
@@ -91,6 +116,7 @@ export function createTouchControls(scene: Phaser.Scene, options: TouchControlsO
       action.destroy()
       actionLabel.destroy()
       actionCount.destroy()
+      powerObjects.forEach((object) => object.destroy())
     },
   }
 }

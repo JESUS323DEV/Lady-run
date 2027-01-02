@@ -5,6 +5,8 @@ import jumpFlipUrl from '../assets/lady/salto/voltereta.png'
 import jumpBarrelUrl from '../assets/lady/salto/barril.png'
 import jumpSpinUrl from '../assets/lady/salto/giro.png'
 import jumpDiveUrl from '../assets/lady/salto/picado.png'
+import jumpRollUrl from '../assets/lady/salto/rodada.png'
+import hurtUrl from '../assets/lady/salto/dano.png'
 import munaRunSheetUrl from '../assets/lady/muna-run-sheet.png'
 import walkAwayAUrl from '../assets/lady/se-va-a.png'
 import walkAwayBUrl from '../assets/lady/se-va-b.png'
@@ -25,17 +27,22 @@ export const LADY_FRAME_HEIGHT = 200
 // escala de la carrera) y con el perro centrado en horizontal. Los fotogramas de los extremos apoyan en el suelo y los de en medio se alinean por
 // el centro del cuerpo, para que no parezca que el perro se encoge en el aire.
 // - normal: salto de un toque (8 fotogramas: agachada, despegue, subida, cima, caida y aterrizaje).
-// - voltereta: doble salto por defecto (6 fotogramas, giro completo hacia atras).
-// - barril, giro y picado: saltos acrobaticos para probar como doble salto desde el laboratorio (6 fotogramas cada uno). El picado termina
+// - voltereta: giro completo hacia atras (6 fotogramas), sin uso por ahora (el doble salto es un salto normal).
+// - barril, giro y picado: saltos acrobaticos usados como poderes (6 fotogramas cada uno). El picado termina
 //   cayendo en vertical con la cabeza abajo, asi que no acaba en postura de carrera.
+// - rodada: voltereta hacia delante sobre el suelo (6 fotogramas). `onGround` indica que todos sus fotogramas apoyan en el suelo en vez de
+//   alinearse por el centro del cuerpo.
+// - dano: reaccion al recibir un golpe en el suelo (6 fotogramas, de la carrera al gesto de dolor y de vuelta a la carrera).
 export const LADY_JUMP_FRAME_SIZE = 300
-export type JumpStyle = 'normal' | 'voltereta' | 'barril' | 'giro' | 'picado'
-export const LADY_JUMP_STYLES: Record<JumpStyle, { key: string; url: string; frames: number }> = {
-  normal: { key: 'lady-jump-normal', url: jumpNormalUrl, frames: 8 },
-  voltereta: { key: 'lady-jump-voltereta', url: jumpFlipUrl, frames: 6 },
-  barril: { key: 'lady-jump-barril', url: jumpBarrelUrl, frames: 6 },
-  giro: { key: 'lady-jump-giro', url: jumpSpinUrl, frames: 6 },
-  picado: { key: 'lady-jump-picado', url: jumpDiveUrl, frames: 6 },
+export type JumpStyle = 'normal' | 'voltereta' | 'barril' | 'giro' | 'picado' | 'rodada' | 'dano'
+export const LADY_JUMP_STYLES: Record<JumpStyle, { key: string; url: string; frames: number; onGround: boolean }> = {
+  normal: { key: 'lady-jump-normal', url: jumpNormalUrl, frames: 8, onGround: false },
+  voltereta: { key: 'lady-jump-voltereta', url: jumpFlipUrl, frames: 6, onGround: false },
+  barril: { key: 'lady-jump-barril', url: jumpBarrelUrl, frames: 6, onGround: false },
+  giro: { key: 'lady-jump-giro', url: jumpSpinUrl, frames: 6, onGround: false },
+  picado: { key: 'lady-jump-picado', url: jumpDiveUrl, frames: 6, onGround: false },
+  rodada: { key: 'lady-jump-rodada', url: jumpRollUrl, frames: 6, onGround: true },
+  dano: { key: 'lady-hurt', url: hurtUrl, frames: 6, onGround: true },
 }
 
 // Lady de espaldas alejandose, en tres etapas de distancia (cada imagen es mas pequena que la anterior): se usan en orden

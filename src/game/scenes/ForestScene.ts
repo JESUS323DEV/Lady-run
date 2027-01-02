@@ -11,7 +11,7 @@ import { createObstacleRunner, type ObstacleRunner } from '../obstacles/Obstacle
 import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleSettings } from '../obstacles/types'
 import { createRunGame, type RunGame } from '../run/RunGame'
-import { DEFAULT_DOUBLE_JUMP, PRESS_DEBOUNCE_MS, isDoubleJumpChoice, type DoubleJumpChoice, type RunMode } from '../run/config'
+import { PRESS_DEBOUNCE_MS, type RunMode } from '../run/config'
 
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
 const LADY_SCALE = 0.5
@@ -32,7 +32,6 @@ const STATE = {
   WEATHER: 'lady:weather',
   OBSTACLE: 'lady:obstacle',
   OBSTACLE_SETTINGS: 'lady:obstacle-settings',
-  DOUBLE_JUMP: 'lady:double-jump',
 }
 
 // Datos con los que se reinicia la escena al cambiar de escenario.
@@ -180,7 +179,6 @@ export default class ForestScene extends Phaser.Scene {
     onLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
     onLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
     onLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
-    onLadyEvent(events, LADY_EVENTS.DOUBLE_JUMP, this.handleDoubleJump, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
       offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
@@ -192,7 +190,6 @@ export default class ForestScene extends Phaser.Scene {
       offLadyEvent(events, LADY_EVENTS.OBSTACLE_SETTINGS, this.handleObstacleSettings, this)
       offLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
       offLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
-      offLadyEvent(events, LADY_EVENTS.DOUBLE_JUMP, this.handleDoubleJump, this)
     })
 
     // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
@@ -206,8 +203,6 @@ export default class ForestScene extends Phaser.Scene {
     if (isObstacleId(obstacle)) this.handleObstacle(obstacle)
     const obstacleSettings: unknown = registry.get(STATE.OBSTACLE_SETTINGS)
     if (isObstacleSettings(obstacleSettings)) this.handleObstacleSettings(obstacleSettings)
-    const doubleJump: unknown = registry.get(STATE.DOUBLE_JUMP)
-    this.handleDoubleJump(isDoubleJumpChoice(doubleJump) ? doubleJump : DEFAULT_DOUBLE_JUMP)
   }
 
   update(_time: number, delta: number) {
@@ -257,11 +252,6 @@ export default class ForestScene extends Phaser.Scene {
   private readonly handleWeather = (name: WeatherName) => {
     this.game.registry.set(STATE.WEATHER, name)
     this.stage?.scenery.setWeather(name)
-  }
-
-  private readonly handleDoubleJump = (choice: DoubleJumpChoice) => {
-    this.game.registry.set(STATE.DOUBLE_JUMP, choice)
-    this.stage?.run.setDoubleJump(choice)
   }
 
   private readonly handleRunStart = (mode: RunMode) => {
