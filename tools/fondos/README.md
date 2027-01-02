@@ -50,3 +50,11 @@ Corta la hoja de aves (tres especies en filas, 24 dibujos por fila: parado 4, ca
 
 - Detectar ventanas y faroles de una pareja de imagenes (encendida y apagada).
 - Registrar el fondo en el juego (eso se sigue haciendo en `src/game/scenery`).
+
+## Otras herramientas de esta carpeta
+
+- `comparar.mjs`: diferencia entre dos imagenes alineadas, en un PNG transparente (skill `comparar-imagenes`).
+- `extraer.mjs`: recorta los sprites sueltos de una hoja en PNG independientes; usa `componentes.mjs` y `fondo.mjs` (skill `extraer-assets`).
+- `aves.mjs`, `contorno.mjs`, `ventanas.mjs`, `regenerar-luces.mjs`: ver la cabecera de cada archivo.
+
+Fuera de esta carpeta: `tools/inventario/inventario.mjs` (skill `inventario-assets`) y `tools/recuperar/dependencias.mjs` (skill `recuperar-modulo`).

@@ -2,3 +2,4 @@ node_modules
 dist
 remotion/node_modules
 remotion/out
+tools/inventario/indice.json
