@@ -15,6 +15,9 @@
 //   --recortar=auto   igual, pero quitando solas las columnas de los extremos que quedan totalmente
 //                     transparentes (por ejemplo, las que borraste a mano en Aseprite)
 //   --bordes=300      funde los bordes izquierdo y derecho en ese ancho (px de la imagen)
+//   --solo-derecho    con --bordes, funde solo el borde derecho. Para tiras con `overlap`: la imagen siguiente va por debajo
+//                     y, si tambien fuese fundida por la izquierda, en el solape asomaria el cielo (25 % menos de cobertura);
+//                     con el borde izquierdo duro, el fundido de la anterior cae sobre una imagen opaca y no se nota el corte
 //
 // Cada imagen de la carpeta de entrada sale con el mismo nombre en la carpeta de salida, con el
 // cielo transparente, y se imprime la fila donde empieza el camino (ver README.md).
@@ -37,6 +40,7 @@ const TOLERANCIA = opcion('tolerancia', 14)
 const SIN_HUMO = flags.includes('--sin-humo')
 const HUMO_HASTA = opcion('humo-hasta', 545)
 const BORDES = opcion('bordes', 0)
+const SOLO_DERECHO = flags.includes('--solo-derecho')
 const LEJANO = flags.includes('--lejano')
 const RECORTE_VALOR = (flags.find((x) => x.startsWith('--recortar=')) ?? '').split('=')[1]
 const RECORTE_AUTO = RECORTE_VALOR === 'auto'
@@ -168,13 +172,13 @@ function quitarHumo({ ancho, alto, pixeles }) {
 
 // El fondo que entra aparece poco a poco por la izquierda y el que sale se apaga en su mitad
 // derecha, de modo que el borde de la imagen nunca queda a la vista.
-function fundirBordes({ ancho, alto, pixeles }, f) {
+function fundirBordes({ ancho, alto, pixeles }, f, soloDerecho = false) {
   for (let y = 0; y < alto; y++) {
     for (let x = 0; x < ancho; x++) {
       const o = (y * ancho + x) * 4
       if (!pixeles[o + 3]) continue
       let k = 1
-      if (x < f) k *= suave(x / f)
+      if (x < f && !soloDerecho) k *= suave(x / f)
       if (x > ancho - f) k *= 1 - suave(((x - (ancho - f)) / f - 0.5) / 0.5)
       pixeles[o + 3] = Math.round(pixeles[o + 3] * k)
     }
@@ -218,7 +222,7 @@ for (const nombre of readdirSync(entrada).filter((f) => /\.png$/i.test(f)).sort(
   }
   if (SIN_HUMO) quitarHumo(imagen)
   const camino = medirCamino(imagen)
-  if (BORDES > 0) fundirBordes(imagen, BORDES)
+  if (BORDES > 0) fundirBordes(imagen, BORDES, SOLO_DERECHO)
   const [a0, a1] = RECORTE_AUTO ? columnasVisibles(imagen) : (RECORTE ?? [0, imagen.ancho])
   const final = a0 === 0 && a1 === imagen.ancho ? imagen : recortar(imagen, a0, a1)
   if (final !== imagen) console.log(`  recortado a las columnas ${a0} a ${a1} (ancho ${a1 - a0})`)

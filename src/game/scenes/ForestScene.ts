@@ -1,10 +1,10 @@
 import Phaser from 'phaser'
-import { LADY_RUN_SHEET, loadLadyAssets } from '../loaders/ladyAssets'
+import { LADY_RUN_SHEET, WALK_AWAY_FRAMES, loadLadyAssets } from '../loaders/ladyAssets'
 import { LADY_RUN_ANIM, createLadyAnimations } from '../animations/ladyAnimations'
 import { createNightLift, type Effect } from '../effects/index'
 import { SCENERIES, DEFAULT_SCENERY, DEFAULT_TIME, DEFAULT_WEATHER, isSceneryName, type SceneryName } from '../scenery/sceneries'
 import { isTimeName, isWeatherName, type TimeName, type WeatherName } from '../scenery/ambiences'
-import type { Scenery, SceneryDef } from '../scenery/types'
+import type { Scenery, SceneryDef, SceneryExit } from '../scenery/types'
 import { LADY_EVENTS, onLadyEvent, offLadyEvent } from '../testEvents'
 import { loadObstacleAssets, createObstacleAnimations } from '../obstacles/loader'
 import { createObstacleRunner, type ObstacleRunner } from '../obstacles/ObstacleRunner'
@@ -16,6 +16,12 @@ import { PRESS_DEBOUNCE_MS, type RunMode } from '../run/config'
 // Lady a escala 0.5: en el original se muestra a ese tamaño relativo al fondo de 860x440.
 const LADY_SCALE = 0.5
 const LADY_X = 190
+// Salida por un puente: Lady camina de espaldas hasta la puerta, con el escenario parado, y la camara se funde a negro antes
+// de cambiar. La imagen de espaldas mide 189 px de alto (100 a esta escala, como Lady al correr) y las siguientes son mas
+// pequenas porque se aleja.
+const WALK_AWAY_SCALE = 0.53
+const WALK_AWAY_MS = 1800
+const EXIT_FADE_MS = 500
 
 // Estado de los controles de prueba que debe sobrevivir al cambio de escenario (el selector
 // reinicia la escena): se guarda en el registro del juego.
@@ -37,6 +43,7 @@ interface ForestSceneData {
 interface Stage {
   scenery: Scenery
   lady: Phaser.GameObjects.Sprite
+  shadow: Phaser.GameObjects.Ellipse
   nightLift: Effect
   obstacles: ObstacleRunner
   run: RunGame
@@ -64,6 +71,8 @@ export default class ForestScene extends Phaser.Scene {
   private sceneryName: SceneryName = DEFAULT_SCENERY
   private sceneryDef: SceneryDef = SCENERIES[DEFAULT_SCENERY]
   private stage: Stage | null = null
+  // Lady esta cruzando una salida: se ignoran los toques hasta que cambia el escenario.
+  private exiting = false
 
   constructor() {
     super('ForestScene')
@@ -72,6 +81,7 @@ export default class ForestScene extends Phaser.Scene {
   init(data?: ForestSceneData) {
     this.sceneryName = isSceneryName(data?.scenery) ? data.scenery : DEFAULT_SCENERY
     this.sceneryDef = SCENERIES[this.sceneryName]
+    this.exiting = false
   }
 
   preload() {
@@ -88,7 +98,7 @@ export default class ForestScene extends Phaser.Scene {
     createObstacleAnimations(this)
     // Los obstaculos pasan por detras de Lady, por encima de su sombra.
     const obstacles = createObstacleRunner(this, { groundY, depth: depth.LADY - 0.1 })
-    this.add
+    const shadow = this.add
       .ellipse(LADY_X, groundY + 1, 96, 10, 0x000000, 0.25)
       .setDepth(depth.SHADOW)
     const lady = this.add
@@ -121,7 +131,7 @@ export default class ForestScene extends Phaser.Scene {
         else lady.anims.resume()
       },
     })
-    this.stage = { scenery, lady, nightLift, obstacles, run }
+    this.stage = { scenery, lady, shadow, nightLift, obstacles, run }
 
     // Un toque o una tecla saltan (o reintentan al perder); solo tienen efecto durante una partida.
     let lastPress = -Infinity
@@ -135,8 +145,12 @@ export default class ForestScene extends Phaser.Scene {
     // Los botones de pantalla (salto y satelites) tienen su propio manejador: aqui solo cuenta un toque en
     // un hueco libre, que salta (o reintenta). Permite pulsar dos botones a la vez en el movil.
     this.input.addPointer(2)
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length === 0) press()
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length > 0 || this.exiting) return
+      // Pulsar una salida (el puente) cruza a otro escenario; solo fuera de una partida, donde un toque es un salto.
+      const exit = run.active ? undefined : scenery.exitAt?.(pointer.x, pointer.y)
+      if (exit) this.startExit(exit)
+      else press()
     })
     // Mantener la tecla pulsada repite el evento: solo cuenta la primera pulsacion.
     const onKey = (event: KeyboardEvent) => {
@@ -260,6 +274,37 @@ export default class ForestScene extends Phaser.Scene {
   private readonly handleObstacleSettings = (settings: ObstacleSettings) => {
     this.game.registry.set(STATE.OBSTACLE_SETTINGS, settings)
     this.stage?.obstacles.setSettings(settings)
+  }
+
+  // Lady cruza una salida: el escenario y los obstaculos se paran, Lady de carrera sale de pantalla y una Lady de espaldas camina
+  // hasta la puerta pasando por las tres imagenes de distancia; al llegar la camara se funde y se cambia de escenario.
+  private startExit(exit: SceneryExit): void {
+    const stage = this.stage
+    if (!stage || this.exiting) return
+    this.exiting = true
+    const { depth, groundY } = this.sceneryDef
+    stage.scenery.setPaused(true)
+    stage.obstacles.setPaused(true)
+    stage.lady.anims.pause()
+    stage.lady.setX(-1000)
+    stage.shadow.setVisible(false)
+    const walker = this.add.image(LADY_X, groundY, WALK_AWAY_FRAMES[0].key).setOrigin(0.5, 1).setScale(WALK_AWAY_SCALE).setDepth(depth.LADY)
+    const progress = { t: 0 }
+    this.tweens.add({
+      targets: progress,
+      t: 1,
+      duration: WALK_AWAY_MS,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        const frame = WALK_AWAY_FRAMES[Math.min(WALK_AWAY_FRAMES.length - 1, Math.floor(progress.t * WALK_AWAY_FRAMES.length))]
+        walker.setTexture(frame.key)
+        walker.setPosition(Phaser.Math.Linear(LADY_X, exit.door.x, progress.t), Phaser.Math.Linear(groundY, exit.door.y, progress.t))
+      },
+      onComplete: () => {
+        this.cameras.main.fadeOut(EXIT_FADE_MS)
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.handleScenery(exit.to))
+      },
+    })
   }
 
   // Cambia de escenario reiniciando la escena. La hora y el clima elegidos se mantienen.

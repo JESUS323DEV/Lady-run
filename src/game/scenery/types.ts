@@ -2,6 +2,13 @@ import type Phaser from 'phaser'
 import type { NightLiftTarget } from '../effects/index'
 import type { Climate } from './climate'
 import type { TimeName, WeatherName } from './ambiences'
+import type { SceneryName } from './sceneries'
+
+// Una salida pulsada: a que escenario lleva y el punto de pantalla al que camina Lady.
+export interface SceneryExit {
+  to: SceneryName
+  door: { x: number; y: number }
+}
 
 // Lo que la escena necesita de cualquier escenario parallax.
 export interface Scenery {
@@ -16,6 +23,8 @@ export interface Scenery {
   // Opcional: cuantos px esta Lady por encima del suelo (al saltar). El escenario puede mover sus capas
   // un poco en consecuencia (parallax vertical).
   setLift?(pixels: number): void
+  // Opcional: la salida (puente, puerta) que hay en un punto de pantalla, si la hay.
+  exitAt?(x: number, y: number): SceneryExit | undefined
 }
 
 // Orden de dibujado que el escenario reserva para la sombra y para Lady.

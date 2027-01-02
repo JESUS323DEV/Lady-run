@@ -34,6 +34,8 @@ import meadowBushesUrl from '../assets/meadow-layers/arbustos.png'
 import meadowVineyardUrl from '../assets/meadow-layers/vinedo.png'
 import meadowPostsUrl from '../assets/meadow-layers/postes.png'
 import meadowPostsLightsUrl from '../assets/meadow-layers/postes-luces.png'
+import meadowBridgeUrl from '../assets/meadow-layers/puente.png'
+import meadowEmptyUrl from '../assets/meadow-layers/vacio.png'
 import meadowRiverUrl from '../assets/agua/rio-pradera.png'
 import meadowGroundUrl from '../assets/meadow-layers/suelo.png'
 
@@ -60,6 +62,12 @@ export interface Landscape {
   // Otras imagenes que se alternan con la principal en el mismo orden, una tras otra (la principal
   // es la primera). `y` sube o baja esa imagen en pantalla para alinear su suelo con las demas.
   alternates?: Alternate[]
+  // Px de pantalla que se mete la imagen siguiente por debajo de la principal, si el escenario alterna varias imagenes.
+  overlap?: number
+  // Cuanto sube o baja la imagen principal cuando Lady salta, como fraccion de la altura del salto (por defecto el de las casas, 0.08).
+  lift?: number
+  // Ampliacion de la imagen principal en tira (1 es el alto de pantalla). Con mas de 1 `y` es la fila de pantalla de su borde superior, que queda por encima de la pantalla.
+  scale?: number
   // Imagenes que van antes de la principal al empezar el ciclo (la entrada a la ciudad).
   intro?: Alternate[]
   // Si el escenario tiene aves (en el cielo y en el suelo).
@@ -81,8 +89,18 @@ export interface Alternate {
   y: number
   // Px de pantalla que se mete la imagen siguiente por debajo de esta.
   overlap?: number
+  // Ampliacion de esta imagen en tira (1 es el alto de pantalla); `y` es entonces su borde superior.
+  scale?: number
   // Imagen con solo las luces encendidas de esta imagen (ventanas, faroles), que aparece de noche.
   nightLights?: NightLights
+}
+
+// Salida de un escenario: una zona de la imagen de la capa que se puede pulsar para pasar a otro escenario. Las coordenadas
+// son de pantalla (de 860x440) relativas a la esquina de la imagen de la capa. `door` es adonde camina Lady.
+export interface LandscapeExit {
+  to: LandscapeName
+  box: { x: number; y: number; width: number; height: number }
+  door: { x: number; y: number }
 }
 
 export interface ExtraLayer {
@@ -102,13 +120,17 @@ export interface ExtraLayer {
   lightsAlpha?: number
   // Px de pantalla que se mete la imagen siguiente por debajo de la de la capa, si la capa alterna varias imagenes.
   overlap?: number
+  // Ampliacion de la imagen de la capa en tira (1 es el alto de pantalla); `y` es entonces su borde superior.
+  scale?: number
+  // Zona pulsable de la imagen de la capa que lleva a otro escenario (un puente, una puerta).
+  exit?: LandscapeExit
   // Opacidad (0 a 1): bajarla mezcla la capa con el cielo y da la bruma de lejania sin dibujarla.
   alpha?: number
   // Imagenes que van antes de la de la capa en su ciclo (la muralla de entrada antes de la ciudadela).
   intro?: Alternate[]
 }
 
-export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'pradera-capas' | 'ciudad-capas'
+export type LandscapeName = 'minas-desierto' | 'minas-desierto-2' | 'minas-bosque' | 'minas-nevadas' | 'pradera' | 'pradera-capas' | 'pradera-aldea' | 'ciudad-capas'
 
 // La fortaleza (muralla entre dos torres grandes): guardada y lista para usarse, pero fuera del ciclo
 // de calles de la ciudad por capas por ahora. Para activarla, añadirla a `alternates` de
@@ -131,6 +153,8 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
     texture: 'meadow-layers-ground',
     url: meadowGroundUrl,
     y: 0,
+    // Sin parallax vertical al saltar: el rio no lo lleva y, con el resto subiendo, el puente y los arbustos se despegaban del camino.
+    lift: 0,
     horizon: 191,
     footY: 345,
     extraLayers: [
@@ -150,17 +174,36 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
         speed: 40,
         depth: 0.87,
         y: 0,
-        lift: 0.05,
         // Las luces solo se colocan en las capas que van como tira; con `intro` vacio esta lo es (una sola imagen de 860 px).
         intro: [],
         lightsOverNight: true,
         nightLights: { texture: 'meadow-layers-posts-lights', url: meadowPostsLightsUrl },
       },
+      // Puente de madera que cruza el rio (simula que se puede cruzar): el primero de la hoja de puentes, visto de frente, reducido
+      // a 0.6 de ancho y estirado a 0.7 de alto (unos 150 px de ancho y 96 de alto en pantalla) con su pie en la fila 782 de 896 (384
+      // de 440), 3 px dentro de la tierra, y su tablero cruzando la banda del rio (332 a 381) hasta la orilla lejana, a la altura
+      // del poblado. Va con la tierra (velocidad 120) por delante del rio, de la tierra (1) y de los arbustos (1.05), para que un
+      // arbusto no lo tape. Para que salga de vez en cuando y no en cada pantalla, el ciclo
+      // de la capa son 3 imagenes vacias y el puente (4 x 860 px: uno cada unos 29 s).
+      {
+        texture: 'meadow-layers-bridge',
+        url: meadowBridgeUrl,
+        speed: 120,
+        depth: 1.06,
+        y: 0,
+        // Al pulsar el puente (su caja en pantalla) Lady camina hacia su extremo lejano y se pasa a la aldea.
+        exit: { to: 'pradera-aldea', box: { x: 355, y: 290, width: 151, height: 94 }, door: { x: 431, y: 330 } },
+        intro: [
+          { texture: 'meadow-layers-empty', url: meadowEmptyUrl, y: 0 },
+          { texture: 'meadow-layers-empty', url: meadowEmptyUrl, y: 0 },
+          { texture: 'meadow-layers-empty', url: meadowEmptyUrl, y: 0 },
+        ],
+      },
       // Arbustos plantados sobre el camino: por delante de la tierra (profundidad 1.05, la tierra es 1) y por detras de Lady
       // (10), a la misma velocidad que la tierra para que no resbalen. 3 de la hoja de arboles y arbustos, a su tamano original (uno con flor blanca, uno verde y uno
       // con flor rosa, en sprites/arbustos/), repartidos en un lienzo de 1755x896: al repetirse cada pantalla se ven 3 a la vez. Su
       // base esta en la fila 788 de 896 (387 de 440) y la tierra empieza en la 381: con y 0 el pie entra unos 6 px en el camino.
-      { texture: 'meadow-layers-bushes', url: meadowBushesUrl, speed: 120, depth: 1.05, y: 0, lift: 0.08 },
+      { texture: 'meadow-layers-bushes', url: meadowBushesUrl, speed: 120, depth: 1.05, y: 0 },
       // Aldea con molinos en la falda de las montanas: su base (fila 565 de 732, 340 de 440) se sube 8 px para que
       // acabe en la 332, donde empieza el rio, que la tapa por debajo. Le sigue la granja con molino (su base, fila 559,
       // se sube 4 px para acabar tambien en la 332): el ciclo es aldea, granja, vinedo con cabana (su base, fila 557, se sube 3 px
@@ -171,7 +214,6 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
         url: meadowVineyardUrl,
         speed: 40,
         depth: 0.85,
-        lift: 0.05,
         y: -3,
         overlap: 72,
         intro: [
@@ -184,12 +226,43 @@ export const LANDSCAPES: Record<LandscapeName, Landscape> = {
         url: meadowSnowyUrl,
         speed: 12,
         depth: 0.8,
-        lift: 0.03,
         alpha: 0.85,
         y: -20,
         overlap: 72,
         intro: [{ texture: 'meadow-layers-range', url: meadowRangeUrl, y: -20, overlap: 72 }],
       },
+    ],
+  },
+  // Al otro lado del puente: la aldea, la granja y el vinedo pasan a ser el plano principal (velocidad del suelo, en tira) y las
+  // montañas van lejanas: velocidad 8, reducidas a 0.85 (y 50 para que su falda siga en la fila 332), algo mas difuminadas (alpha 0.8). Las imagenes se amplian 1.5 (las casas pasan de 40 a 60 px junto a los 100 de Lady)
+  // y su base (filas 340, 336 y 335 de 440, por 1.5) se coloca en 384, 3 px dentro de la tierra, que va por delante (1.1). Los bordes
+  // fundidos (72 px) miden 108 ya ampliados.
+  'pradera-aldea': {
+    texture: 'meadow-layers-village',
+    url: meadowVillageUrl,
+    y: -126,
+    overlap: 108,
+    scale: 1.5,
+    horizon: 221,
+    footY: 345,
+    alternates: [
+      { texture: 'meadow-layers-farm', url: meadowFarmUrl, y: -120, overlap: 108, scale: 1.5 },
+      { texture: 'meadow-layers-vineyard', url: meadowVineyardUrl, y: -119, overlap: 108, scale: 1.5 },
+    ],
+    extraLayers: [
+      {
+        texture: 'meadow-layers-snowy',
+        url: meadowSnowyUrl,
+        speed: 8,
+        depth: 0.8,
+        lift: 0.02,
+        alpha: 0.8,
+        y: 50,
+        overlap: 61,
+        scale: 0.85,
+        intro: [{ texture: 'meadow-layers-range', url: meadowRangeUrl, y: 50, overlap: 61, scale: 0.85 }],
+      },
+      { texture: 'meadow-layers-ground', url: meadowGroundUrl, speed: 120, depth: 1.1, y: 0, lift: 0.08 },
     ],
   },
   // Prueba de parallax con tres capas: la ciudad lejana (lenta), las casas y el suelo, que va por

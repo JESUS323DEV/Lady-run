@@ -47,6 +47,8 @@ export interface RunGame {
   update(delta: number): void
   setPaused(paused: boolean): void
   readonly over: boolean
+  // Hay una partida en marcha (modo libre, fase 1 o jefe).
+  readonly active: boolean
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
   readonly tapping: boolean
 }
@@ -344,6 +346,9 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     },
     get over() {
       return over
+    },
+    get active() {
+      return active
     },
     get tapping() {
       return phaseOne?.tapping ?? false

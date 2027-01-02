@@ -1,8 +1,8 @@
 import Phaser from 'phaser'
-import { SKY_TEXTURE, CLOUDS_TEXTURE, LANDSCAPES, type LandscapeName } from '../loaders/layeredAssets'
+import { SKY_TEXTURE, CLOUDS_TEXTURE, LANDSCAPES, type LandscapeExit, type LandscapeName } from '../loaders/layeredAssets'
 import { createClimate, type Climate } from './climate'
 import type { NightLiftTarget } from '../effects/index'
-import type { Scenery } from './types'
+import type { Scenery, SceneryExit } from './types'
 import { DEFAULT_TIME, DEFAULT_WEATHER, type TimeName, type WeatherName } from './ambiences'
 import { createBirds, birdActivity, type Birds } from './birds'
 import { createEffect } from '../effects/createEffect'
@@ -73,10 +73,14 @@ interface StripItem {
   width: number
   // Cuanto se mete la imagen siguiente por debajo de esta (px de pantalla), para cerrar huecos.
   overlap?: number
+  // Ampliacion de la imagen (1 es el alto de pantalla).
+  scale?: number
 }
 
 export default class LayeredScenery implements Scenery {
   private readonly layers: BackgroundLayer[]
+  // Zonas pulsables que llevan a otro escenario (el puente): la capa, la textura de la imagen que las lleva y su ficha.
+  private readonly exits: { layer: BackgroundLayer; texture: string; exit: LandscapeExit }[]
   readonly climate: Climate
   // Los aldeanos (si hay) se aclaran de noche igual que en la ciudad.
   readonly liftTargets: readonly NightLiftTarget[]
@@ -99,7 +103,7 @@ export default class LayeredScenery implements Scenery {
       depth: number,
       speed: number,
       place: (image: Phaser.GameObjects.Image) => Phaser.GameObjects.Image,
-      sequence?: { texture: string; y: number; overlap?: number }[],
+      sequence?: { texture: string; y: number; overlap?: number; scale?: number }[],
       lift = 0,
     ): BackgroundLayer => {
       sequence?.forEach((item) => scene.textures.get(item.texture).setFilter(Phaser.Textures.FilterMode.LINEAR))
@@ -111,7 +115,7 @@ export default class LayeredScenery implements Scenery {
       }
       const items = sequence.map((item) => {
         const source = scene.textures.get(item.texture).getSourceImage()
-        return { ...item, width: Math.round((source.width * HEIGHT) / source.height) }
+        return { ...item, width: Math.round((source.width * HEIGHT * (item.scale ?? 1)) / source.height) }
       })
       const length = items.reduce((total, item) => total + item.width - (item.overlap ?? 0), 0)
       return { a: make(), b: make(), speed, lift, baseY: 0, strip: { c: make(), items, length } }
@@ -121,23 +125,26 @@ export default class LayeredScenery implements Scenery {
     const clouds = (image: Phaser.GameObjects.Image) => image.setScale(CLOUDS_SCALE).setY(cloudsY)
 
     const alternates = LANDSCAPES[landscape].alternates
-    const mainSequence = alternates && [...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, y: LANDSCAPES[landscape].y ?? 0 }, ...alternates]
+    const mainSequence = alternates && [...(LANDSCAPES[landscape].intro ?? []), { texture: LANDSCAPES[landscape].texture, y: LANDSCAPES[landscape].y ?? 0, overlap: LANDSCAPES[landscape].overlap, scale: LANDSCAPES[landscape].scale }, ...alternates]
 
     this.layers = [
       layer(SKY_TEXTURE, DEPTH.SKY, SKY_SPEED, full),
       layer(CLOUDS_TEXTURE, DEPTH.CLOUDS, CLOUD_SPEED, clouds, undefined, CLOUDS_LIFT),
-      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence, HOUSES_LIFT),
+      layer(LANDSCAPES[landscape].texture, DEPTH.BACKGROUND, LANDSCAPE_SPEED, full, mainSequence, LANDSCAPES[landscape].lift ?? HOUSES_LIFT),
       ...(LANDSCAPES[landscape].extraLayers ?? []).map((extra) =>
         layer(
           extra.texture,
           extra.depth,
           extra.speed,
           (image) => full(image).setY(extra.y).setAlpha(extra.alpha ?? 1),
-          extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y, overlap: extra.overlap }],
+          extra.intro && [...extra.intro, { texture: extra.texture, y: extra.y, overlap: extra.overlap, scale: extra.scale }],
           extra.lift,
         ),
       ),
     ]
+
+    // Las capas extra van despues del cielo, las nubes y la imagen principal.
+    this.exits = (LANDSCAPES[landscape].extraLayers ?? []).flatMap((extra, index) => (extra.exit ? [{ layer: this.layers[index + 3], texture: extra.texture, exit: extra.exit }] : []))
 
     this.climate = createClimate(scene, {
       // Las luces de noche siguen el nivel de windowLights del clima (horas, amanecer, clima y fundidos
@@ -201,6 +208,22 @@ export default class LayeredScenery implements Scenery {
     this.villagers?.setPaused(paused)
   }
 
+  // Devuelve la salida que hay en el punto (x, y) de pantalla, si lo pulsado es una (el puente visible), con la puerta ya en pantalla.
+  exitAt(x: number, y: number): SceneryExit | undefined {
+    for (const { layer, texture, exit } of this.exits) {
+      const sprites = layer.strip ? [layer.a, layer.b, layer.strip.c] : [layer.a, layer.b]
+      for (const sprite of sprites) {
+        if (sprite.texture.key !== texture) continue
+        const left = sprite.x + exit.box.x
+        const top = sprite.y + exit.box.y
+        if (x >= left && x <= left + exit.box.width && y >= top && y <= top + exit.box.height) {
+          return { to: exit.to, door: { x: sprite.x + exit.door.x, y: sprite.y + exit.door.y } }
+        }
+      }
+    }
+    return undefined
+  }
+
   setLift(pixels: number): void {
     this.lift = Math.min(MAX_LIFT, Math.max(0, pixels))
   }
@@ -230,8 +253,8 @@ export default class LayeredScenery implements Scenery {
       ;[a, b, strip.c].forEach((sprite, k) => {
         const item = strip.items[(index + k) % strip.items.length]
         if (sprite.texture.key !== item.texture) sprite.setTexture(item.texture)
-        sprite.setDisplaySize(item.width, HEIGHT).setPosition(x, item.y + shift)
-        this.stripLights?.place(item.texture, x, item.y + shift, item.width, HEIGHT)
+        sprite.setDisplaySize(item.width, HEIGHT * (item.scale ?? 1)).setPosition(x, item.y + shift)
+        this.stripLights?.place(item.texture, x, item.y + shift, item.width, HEIGHT * (item.scale ?? 1))
         x += item.width - (item.overlap ?? 0)
       })
     })
