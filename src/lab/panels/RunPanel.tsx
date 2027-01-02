@@ -1,16 +1,21 @@
 import Accordion from '../components/Accordion'
 import ChoiceGroup from '../components/ChoiceGroup'
-import { ULTI_LABELS, toOptions } from '../labels'
+import RangeField from '../components/RangeField'
+import { ABILITY_LABELS, ULTI_LABELS, toOptions } from '../labels'
 import type { PanelProps } from '../sections'
 import AmbiencePanel from './AmbiencePanel'
 import SceneryPanel from './SceneryPanel'
 
-type RunSectionId = 'modo' | 'escenario' | 'ambientacion' | 'ulti' | 'ayuda'
+type RunSectionId = 'modo' | 'escenario' | 'ambientacion' | 'ataque' | 'pasivas' | 'ulti' | 'ayuda'
+
+const PASSIVE_NAMES = ['P1 Alcance del rayo', 'P2 Grosor del rayo', 'P3 Duración del rayo']
 
 const RUN_SECTIONS: { id: RunSectionId; title: string }[] = [
   { id: 'modo', title: 'Modo de juego' },
   { id: 'escenario', title: 'Escenario' },
   { id: 'ambientacion', title: 'Ambientación' },
+  { id: 'ataque', title: 'Ataque' },
+  { id: 'pasivas', title: 'Pasivas (niveles)' },
   { id: 'ulti', title: 'Ulti' },
   { id: 'ayuda', title: 'Ayuda' },
 ]
@@ -48,6 +53,21 @@ export default function RunPanel({ lab }: PanelProps) {
         return (
           <div id={bodyId} className="lab-accordion-body">
             <AmbiencePanel lab={lab} />
+          </div>
+        )
+      case 'ataque':
+        return (
+          <div id={bodyId} className="lab-accordion-body">
+            <ChoiceGroup label="Ataque del botón de habilidad (prueba)" options={toOptions(lab.abilities, ABILITY_LABELS)} value={lab.ability} onChange={lab.changeAbility} />
+          </div>
+        )
+      case 'pasivas':
+        return (
+          <div id={bodyId} className="lab-accordion-body">
+            {PASSIVE_NAMES.map((name, index) => (
+              <RangeField key={name} label={name} min={0} max={lab.passiveMax} step={1} value={lab.passives[index] ?? 0} format={(value) => `Nivel ${value}`} onChange={(level) => lab.changePassive(index, level)} />
+            ))}
+            <p className="lab-help">Rayo de Barril: P1 alcance, P2 grosor y P3 duración. Sale al acabar el ataque y destruye lo que toca.</p>
           </div>
         )
       case 'ulti':

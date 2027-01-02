@@ -104,6 +104,18 @@ export const ULTI_HEIGHT = 320
 export const ULTI_UP_MS = 400
 export const ULTI_HANG_MS = 300
 export const ULTI_DIVE_MS = 280
+// Pasivas (P1 alcance, P2 grosor, P3 duracion): nivel maximo y nivel con el que empieza cada partida (de momento, el maximo para probar).
+export const PASSIVE_MAX = 10
+export const PASSIVE_START = PASSIVE_MAX
+// Rayo de Barril (ver RunGame): sale al acabar el ataque, desde delante de Lady hasta BEAM alcance (P1: la fraccion nivel/PASSIVE_MAX de la pantalla
+// que queda por delante), con un grosor BEAM_HEIGHT_BASE mas BEAM_HEIGHT_PER por nivel de P2, y dura BEAM_MS_BASE mas BEAM_MS_PER por nivel de P3.
+export const BEAM_OFFSET_X = 20
+export const BEAM_BODY = 45
+export const BEAM_GROW_MS = 80
+export const BEAM_HEIGHT_BASE = 24
+export const BEAM_HEIGHT_PER = 30
+export const BEAM_MS_BASE = 250
+export const BEAM_MS_PER = 150
 // Carga antes de la ulti: el mundo se para este tiempo (ms) mientras Lady se ilumina y se oscurece la pantalla.
 export const ULTI_CHARGE_MS = 700
 // Giro supremo: velocidad de absorcion (px/s, mas ULTI_PULL_ACCEL al final), altura del centro del cuerpo de Lady sobre sus pies y distancia a la que se destruye el obstaculo.

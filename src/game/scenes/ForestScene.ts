@@ -8,6 +8,7 @@ import type { Scenery, SceneryDef, SceneryExit } from '../scenery/types'
 import { LADY_EVENTS, onLadyEvent, offLadyEvent } from '../testEvents'
 import { loadObstacleAssets, createObstacleAnimations } from '../obstacles/loader'
 import { createObstacleRunner, type ObstacleRunner } from '../obstacles/ObstacleRunner'
+import { isPowerName, type PowerStyle } from '../run/abilities'
 import { isUltiId, type UltiId } from '../run/ultis'
 import { isObstacleId, isObstacleSettings, type ObstacleId } from '../obstacles/registry'
 import type { ObstacleSettings } from '../obstacles/types'
@@ -34,6 +35,8 @@ const STATE = {
   OBSTACLE: 'lady:obstacle',
   OBSTACLE_SETTINGS: 'lady:obstacle-settings',
   ULTI: 'lady:ulti',
+  ABILITY: 'lady:ability',
+  PASSIVES: 'lady:passives',
 }
 
 // Datos con los que se reinicia la escena al cambiar de escenario.
@@ -182,6 +185,8 @@ export default class ForestScene extends Phaser.Scene {
     onLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
     onLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
     onLadyEvent(events, LADY_EVENTS.ULTI, this.handleUlti, this)
+    onLadyEvent(events, LADY_EVENTS.ABILITY, this.handleAbility, this)
+    onLadyEvent(events, LADY_EVENTS.PASSIVE, this.handlePassive, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offLadyEvent(events, LADY_EVENTS.PLAY, this.handlePlay, this)
       offLadyEvent(events, LADY_EVENTS.PAUSE, this.handlePause, this)
@@ -194,6 +199,8 @@ export default class ForestScene extends Phaser.Scene {
       offLadyEvent(events, LADY_EVENTS.RUN_START, this.handleRunStart, this)
       offLadyEvent(events, LADY_EVENTS.RUN_STOP, this.handleRunStop, this)
       offLadyEvent(events, LADY_EVENTS.ULTI, this.handleUlti, this)
+      offLadyEvent(events, LADY_EVENTS.ABILITY, this.handleAbility, this)
+      offLadyEvent(events, LADY_EVENTS.PASSIVE, this.handlePassive, this)
     })
 
     // Recupera lo que el usuario tenia puesto antes de cambiar de escenario.
@@ -210,6 +217,10 @@ export default class ForestScene extends Phaser.Scene {
     // Tambien la ulti elegida.
     const ulti: unknown = registry.get(STATE.ULTI)
     if (isUltiId(ulti)) this.handleUlti(ulti)
+    const ability: unknown = registry.get(STATE.ABILITY)
+    if (isPowerName(ability)) this.handleAbility(ability)
+    const passives: unknown = registry.get(STATE.PASSIVES)
+    if (Array.isArray(passives)) passives.forEach((level: unknown, index) => typeof level === 'number' && this.handlePassive(index, level))
   }
 
   update(_time: number, delta: number) {
@@ -266,6 +277,19 @@ export default class ForestScene extends Phaser.Scene {
     if (!stage) return
     stage.obstacles.setSuspended(true)
     stage.run.start(mode)
+  }
+
+  private readonly handlePassive = (index: number, level: number) => {
+    const current: unknown = this.game.registry.get(STATE.PASSIVES)
+    const levels: unknown[] = Array.isArray(current) ? [...current] : []
+    levels[index] = level
+    this.game.registry.set(STATE.PASSIVES, levels)
+    this.stage?.run.setPassive(index, level)
+  }
+
+  private readonly handleAbility = (style: PowerStyle) => {
+    this.game.registry.set(STATE.ABILITY, style)
+    this.stage?.run.setEquipped(style)
   }
 
   private readonly handleUlti = (id: UltiId) => {

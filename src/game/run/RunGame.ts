@@ -22,6 +22,15 @@ import {
   ULTI_BAR_WIDTH,
   ULTI_BAR_Y,
   BONE_BURST,
+  BEAM_BODY,
+  BEAM_GROW_MS,
+  BEAM_HEIGHT_BASE,
+  BEAM_HEIGHT_PER,
+  BEAM_MS_BASE,
+  BEAM_MS_PER,
+  BEAM_OFFSET_X,
+  PASSIVE_MAX,
+  PASSIVE_START,
   ULTI_ABSORB_DIST,
   ULTI_CHARGE_MS,
   ULTI_MAX,
@@ -52,14 +61,14 @@ import {
   PHASE1_DISTANCE_M,
   type RunMode,
 } from './config'
-import { obstacleBox, overlaps } from './boxes'
+import { obstacleBox, overlaps, type Box } from './boxes'
 import { createCombat, type Combat } from './combat'
 import { createPhaseOne, type PhaseOne } from './phaseOne'
 import { HUD_DEPTH, HUD_STYLE } from './hud'
 import { createSpawner, speedAt, tierAt } from './spawner'
-import { cooldownMs, isPowerStyle, POWER_STYLES, type AbilityId } from './abilities'
+import { cooldownMs, isPowerStyle, POWER_LABELS, POWER_STYLES, type AbilityId, type PowerStyle } from './abilities'
 import { ULTIS, type UltiContext, type UltiDef, type UltiId } from './ultis'
-import { createTouchControls, type ActionView, type TouchControls } from './touchControls'
+import { createTouchControls, type AbilityView, type ActionView, type TouchControls } from './touchControls'
 
 export interface RunGame {
   start(mode?: RunMode): void
@@ -81,6 +90,10 @@ export interface RunGame {
   setUlti(id: UltiId): void
   // Nivel de mejora de una habilidad (reduce su espera, con tope).
   setAbilityLevel(id: AbilityId, level: number): void
+  // Ataque que usa el boton de habilidad.
+  setEquipped(style: PowerStyle): void
+  // Nivel de una pasiva (0 a PASSIVE_MAX): 0 P1 alcance, 1 P2 grosor, 2 P3 duracion.
+  setPassive(index: number, level: number): void
   // Cuanto baja el suelo en pantalla cuando Lady salta (parallax vertical del escenario): los obstaculos bajan lo mismo para seguir pegados al camino.
   setGroundShift(pixels: number): void
   // Es el momento del tapeo de la fase 1: cada toque cuenta, sin el filtro de toques dobles.
@@ -174,6 +187,11 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   // Nivel de mejora de cada habilidad (baja su espera, con tope; ver abilities.ts) y ms de partida en que puede volver a usarse cada poder.
   const abilityLevels: Record<AbilityId, number> = { barril: 0, giro: 0, picado: 0, rodada: 0, hueso: 0 }
   const powerReadyAt: Partial<Record<JumpStyle, number>> = {}
+  // Ataque elegido para el boton de habilidad (se cambia desde el laboratorio; luego, desde el juego).
+  let equipped: PowerStyle = 'barril'
+  // Nivel de las tres pasivas (P1 alcance, P2 grosor, P3 duracion del rayo de Barril) y el rayo en marcha.
+  const passiveLevels: number[] = [PASSIVE_START, PASSIVE_START, PASSIVE_START]
+  let beam: { until: number; at: number; x: number; y: number; length: number; height: number; rect: Phaser.GameObjects.Rectangle } | null = null
   let ultiId: UltiId = 'picado'
   const baseScale = lady.scaleX
   const addUlti = () => {
@@ -233,10 +251,44 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
 
   // Animacion del poder: impulso (agachada y despegue del salto normal, subiendo), luego la animacion del estilo a esa altura, que al
   // final baja; al acabar vuelve a correr. Lady sigue contando como en el suelo para los choques (height no cambia).
+  // Rayo extra de Barril: sale al acabar el ataque y destruye todo lo que entra en su zona mientras dura.
+  const startBeam = () => {
+    const [reach, thick, time] = passiveLevels
+    if (reach <= 0) return
+    const x = ladyX + BEAM_OFFSET_X
+    const length = ((width - x) * Math.min(reach, PASSIVE_MAX)) / PASSIVE_MAX
+    const beamHeight = BEAM_HEIGHT_BASE + BEAM_HEIGHT_PER * thick
+    const y = groundY - height - BEAM_BODY
+    beam?.rect.destroy()
+    const rect = scene.add.rectangle(x, y, 1, beamHeight, 0x7fe8ff, 0.85).setOrigin(0, 0.5).setDepth(HUD_DEPTH - 3)
+    beam = { until: elapsed + BEAM_MS_BASE + BEAM_MS_PER * time, at: elapsed, x, y, length, height: beamHeight, rect }
+  }
+
+  const updateBeam = () => {
+    if (!beam) return
+    if (elapsed >= beam.until) {
+      beam.rect.destroy()
+      beam = null
+      return
+    }
+    const grown = Math.min(1, (elapsed - beam.at) / BEAM_GROW_MS)
+    beam.rect.setSize(beam.length * grown, beam.height)
+    beam.rect.setAlpha(Math.min(0.85, (beam.until - elapsed) / 200))
+    const zone: Box = { left: beam.x, right: beam.x + beam.length * grown, top: beam.y - beam.height / 2, bottom: beam.y + beam.height / 2 }
+    obstacles = obstacles.filter((o) => {
+      if (!overlaps(zone, obstacleBox(o.sprite))) return true
+      const sprite = o.sprite
+      addUlti()
+      scene.tweens.add({ targets: sprite, alpha: 0, scaleX: sprite.scaleX * 1.3, scaleY: sprite.scaleY * 1.3, duration: 180, onComplete: () => sprite.destroy() })
+      return false
+    })
+  }
+
   const updatePower = () => {
     if (!power) return
     const t = elapsed - power.at
     if (t >= POWER_WINDUP_MS + POWER_MS) {
+      if (power.style === 'barril') startBeam()
       power = null
       shownPose = ''
       lady.setY(groundY)
@@ -490,13 +542,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
   }
 
   // Ms que faltan para volver a usar cada poder (0: listo).
-  const powerCooldowns = (): Partial<Record<JumpStyle, number>> => {
-    const left: Partial<Record<JumpStyle, number>> = {}
-    POWER_STYLES.forEach((style) => {
-      left[style] = Math.max(0, (powerReadyAt[style] ?? 0) - elapsed)
-    })
-    return left
-  }
+  const abilityView = (): AbilityView => ({ label: POWER_LABELS[equipped], left: Math.max(0, (powerReadyAt[equipped] ?? 0) - elapsed), passives: passiveLevels })
 
   const updateHud = () => {
     if (!hud) return
@@ -516,6 +562,8 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     combat?.reset()
     ulti = ULTI_START
     POWER_STYLES.forEach((style) => delete powerReadyAt[style])
+    beam?.rect.destroy()
+    beam = null
     clearCharge()
     ultiAct?.ring?.destroy()
     ultiAct = null
@@ -603,7 +651,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
         })
       }
       if (!controls) {
-        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire(), onPower: (style) => api.usePower(style), onUlti: () => api.useUlti() })
+        controls = createTouchControls(scene, { onJump: () => api.press(), onAction: () => api.fire(), onAbility: () => api.usePower(equipped), onUlti: () => api.useUlti() })
       }
       if (!active) {
         hud = {
@@ -690,6 +738,12 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       lady.stop()
       lady.setTint(0xffd54f)
     },
+    setPassive(index, level) {
+      if (index >= 0 && index < passiveLevels.length) passiveLevels[index] = Math.max(0, Math.min(PASSIVE_MAX, level))
+    },
+    setEquipped(style) {
+      equipped = style
+    },
     setAbilityLevel(id, level) {
       abilityLevels[id] = level
     },
@@ -728,7 +782,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
     },
     update(delta) {
       if (!active) return
-      controls?.refresh(actionView(), ulti >= ULTI_MAX && !ultiAct && !ultiCharge && !over, powerCooldowns())
+      controls?.refresh(actionView(), ulti >= ULTI_MAX && !ultiAct && !ultiCharge && !over, abilityView())
       if (over) {
         sinceOver += delta
         return
@@ -781,6 +835,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
             // El hibrido gira a su altura (sin caer) y, al acabar empieza a caer.
             velocity = 0
             if (elapsed - airPower.at >= POWER_MS) {
+              if (airPower.style === 'barril') startBeam()
               velocity = 0
               airPower = null
               shownPose = ''
@@ -797,6 +852,7 @@ export function createRunGame(scene: Phaser.Scene, options: RunOptions): RunGame
       }
       updatePower()
       updateHurt()
+      updateBeam()
 
       spawnTimer -= ms
       if (mode !== 'jefe' && spawnTimer <= 0) {

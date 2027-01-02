@@ -20,7 +20,8 @@ import {
   type ObstacleId,
 } from '../game/obstacles/registry'
 import type { ObstacleCategory, ObstacleSettings } from '../game/obstacles/types'
-import type { RunMode } from '../game/run/config'
+import { PASSIVE_MAX, PASSIVE_START, type RunMode } from '../game/run/config'
+import { POWER_STYLES, type PowerStyle } from '../game/run/abilities'
 import { ULTI_IDS, type UltiId } from '../game/run/ultis'
 
 // Los nombres de la biblioteca que usa la interfaz: el resto de archivos de lab/ los toman de aqui.
@@ -57,6 +58,14 @@ export interface Lab {
   ulti: UltiId
   ultis: UltiId[]
   changeUlti(id: UltiId): void
+  // Ataque del boton de habilidad (prueba).
+  ability: PowerStyle
+  abilities: PowerStyle[]
+  passiveMax: number
+  changeAbility(style: PowerStyle): void
+  // Nivel de las tres pasivas (prueba).
+  passives: number[]
+  changePassive(index: number, level: number): void
   stopRun(): void
   play(): void
   pause(): void
@@ -77,6 +86,8 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
   const [weather, setWeather] = useState(DEFAULT_WEATHER)
   const [running, setRunning] = useState(false)
   const [ulti, setUlti] = useState<UltiId>('picado')
+  const [ability, setAbility] = useState<PowerStyle>('barril')
+  const [passives, setPassives] = useState<number[]>([PASSIVE_START, PASSIVE_START, PASSIVE_START])
   const [obstacle, setObstacle] = useState<ObstacleId | null>(null)
   const [obstacleSettings, setObstacleSettings] = useState<ObstacleSettings>(NO_OBSTACLE_SETTINGS)
 
@@ -164,6 +175,16 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     emit(LADY_EVENTS.ULTI, id)
   }, [emit])
 
+  const changeAbility = useCallback((style: PowerStyle) => {
+    setAbility(style)
+    emit(LADY_EVENTS.ABILITY, style)
+  }, [emit])
+
+  const changePassive = useCallback((index: number, level: number) => {
+    setPassives((current) => current.map((value, i) => (i === index ? level : value)))
+    emit(LADY_EVENTS.PASSIVE, index, level)
+  }, [emit])
+
   const stopRun = useCallback(() => {
     setRunning(false)
     emit(LADY_EVENTS.RUN_STOP)
@@ -187,6 +208,12 @@ export function useLab(gameRef: RefObject<Phaser.Game | null>): Lab {
     ulti,
     ultis: ULTI_IDS,
     changeUlti,
+    ability,
+    abilities: POWER_STYLES,
+    passiveMax: PASSIVE_MAX,
+    changeAbility,
+    passives,
+    changePassive,
     obstacleCategories: OBSTACLE_CATEGORIES,
     obstaclesOf,
     obstacle,

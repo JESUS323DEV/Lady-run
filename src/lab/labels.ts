@@ -1,5 +1,6 @@
 // Nombres amigables de la interfaz. Las claves son las de la biblioteca (sceneries.js,
 // ambiences.js); si una clave nueva no esta aqui, se muestra su nombre tecnico con formato.
+import { POWER_LABELS } from '../game/run/abilities'
 import type { UltiId } from '../game/run/ultis'
 import type { ObstacleCategory, SceneryCategory, SceneryName, TimeName, WeatherName } from './useLab'
 
@@ -38,6 +39,8 @@ export const ULTI_LABELS: Labels<UltiId> = {
   giro: 'Giro',
   rodada: 'Rodada',
 }
+
+export const ABILITY_LABELS = POWER_LABELS
 
 export const TIME_LABELS: Labels<TimeName> = {
   amanecer: 'Amanecer',

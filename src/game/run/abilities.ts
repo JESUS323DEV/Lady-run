@@ -7,7 +7,12 @@ export type AbilityId = PowerStyle | 'hueso'
 
 export const POWER_STYLES: PowerStyle[] = ['barril', 'giro', 'picado', 'rodada']
 
+// Comprueba un valor cualquiera (por ejemplo, el guardado en el registro del juego).
+export const isPowerName = (value: unknown): value is PowerStyle => typeof value === 'string' && POWER_STYLES.some((id) => id === value)
+
 export const isPowerStyle = (style: JumpStyle): style is PowerStyle => POWER_STYLES.some((id) => id === style)
+
+export const POWER_LABELS: Record<PowerStyle, string> = { barril: 'Barril', giro: 'Giro', picado: 'Picado', rodada: 'Rodada' }
 
 interface CooldownDef {
   baseMs: number

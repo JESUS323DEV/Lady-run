@@ -4,6 +4,7 @@ import type { TimeName, WeatherName } from './scenery/ambiences'
 import type { ObstacleId } from './obstacles/registry'
 import type { ObstacleSettings } from './obstacles/types'
 import type { RunMode } from './run/config'
+import type { PowerStyle } from './run/abilities'
 import type { UltiId } from './run/ultis'
 
 // Eventos que usan los controles de prueba (React) para hablar con la escena (Phaser).
@@ -19,6 +20,8 @@ export interface LadyEventNames {
   readonly RUN_START: 'lady:run-start'
   readonly RUN_STOP: 'lady:run-stop'
   readonly ULTI: 'lady:ulti'
+  readonly ABILITY: 'lady:ability'
+  readonly PASSIVE: 'lady:passive'
 }
 
 export const LADY_EVENTS: LadyEventNames = {
@@ -33,6 +36,8 @@ export const LADY_EVENTS: LadyEventNames = {
   RUN_START: 'lady:run-start',
   RUN_STOP: 'lady:run-stop',
   ULTI: 'lady:ulti',
+  ABILITY: 'lady:ability',
+  PASSIVE: 'lady:passive',
 }
 
 // Argumentos que lleva cada evento. Phaser tipa los suyos como any; estas funciones fijan los
@@ -49,6 +54,8 @@ export interface LadyEventArgs {
   'lady:run-start': [mode: RunMode]
   'lady:run-stop': []
   'lady:ulti': [ulti: UltiId]
+  'lady:ability': [ability: PowerStyle]
+  'lady:passive': [index: number, level: number]
 }
 
 export type LadyEventName = keyof LadyEventArgs
